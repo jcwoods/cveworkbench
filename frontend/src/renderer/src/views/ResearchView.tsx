@@ -16,6 +16,7 @@ export default function ResearchView({
   initialId: string
 }) {
   const [id, setId] = useState(initialId)
+  const [analyzedId, setAnalyzedId] = useState('')
   const [markdown, setMarkdown] = useState('')
   const [toolCalls, setToolCalls] = useState<ToolCall[]>([])
   const [status, setStatus] = useState('')
@@ -23,6 +24,7 @@ export default function ResearchView({
   const [running, setRunning] = useState(false)
   const [done, setDone] = useState(false)
   const markdownRef = useRef<HTMLDivElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     if (initialId) {
@@ -38,6 +40,10 @@ export default function ResearchView({
       setError('Enter a valid CVE (CVE-YYYY-NNNN…) or GHSA (GHSA-xxxx-xxxx-xxxx) identifier')
       return
     }
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    setAnalyzedId(trimmed)
     setMarkdown('')
     setToolCalls([])
     setError('')
@@ -45,26 +51,36 @@ export default function ResearchView({
     setDone(false)
     setRunning(true)
     try {
-      await streamResearch(trimmed, settings, (ev) => {
-        if (ev.event === 'token') setMarkdown((m) => m + ev.data.text)
-        else if (ev.event === 'status') setStatus(ev.data.message)
-        else if (ev.event === 'tool_call') setToolCalls((t) => [...t, ev.data])
-        else if (ev.event === 'result') {
-          setMarkdown(ev.data.markdown)
-          setDone(true)
-        } else if (ev.event === 'error') setError(ev.data.message)
-      })
+      await streamResearch(
+        trimmed,
+        settings,
+        (ev) => {
+          if (ev.event === 'token') setMarkdown((m) => m + ev.data.text)
+          else if (ev.event === 'status') setStatus(ev.data.message)
+          else if (ev.event === 'tool_call') setToolCalls((t) => [...t, ev.data])
+          else if (ev.event === 'result') {
+            setMarkdown(ev.data.markdown)
+            setDone(true)
+          } else if (ev.event === 'error') setError(ev.data.message)
+        },
+        controller.signal
+      )
     } catch (err) {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        return
+      }
       setError(String(err instanceof Error ? err.message : err))
     } finally {
-      setRunning(false)
-      setStatus('')
+      if (abortRef.current === controller) {
+        setRunning(false)
+        setStatus('')
+      }
     }
   }
 
   async function exportPdf() {
     const body = markdownRef.current?.innerHTML ?? ''
-    await window.cveworkbench.exportPdf(buildPrintHtml(id.trim(), body), `${id.trim()}.pdf`)
+    await window.cveworkbench.exportPdf(buildPrintHtml(analyzedId, body), `${analyzedId}.pdf`)
   }
 
   return (
