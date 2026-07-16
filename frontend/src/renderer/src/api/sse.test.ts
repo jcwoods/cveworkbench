@@ -39,4 +39,12 @@ describe('createSseParser', () => {
     feed('down": "# Hi"}\r\n\r\n')
     expect(events).toEqual([{ event: 'result', data: { markdown: '# Hi' } }])
   })
+
+  it('handles a CRLF pair split exactly between chunks', () => {
+    const events: AgentEvent[] = []
+    const feed = createSseParser((ev) => events.push(ev))
+    feed('event: status\r')
+    feed('\ndata: {"message":"ok"}\r\n\r\n')
+    expect(events).toEqual([{ event: 'status', data: { message: 'ok' } }])
+  })
 })

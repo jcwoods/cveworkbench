@@ -39,6 +39,13 @@ async function streamAgent(
       feed(decoder.decode(value, { stream: true }))
     }
   } catch (err) {
+    // Caller-initiated cancellation (AbortSignal) and JSON parse failures from
+    // the SSE parser are not transport failures — surface them unchanged so
+    // callers can distinguish "you cancelled this" / "the agent sent garbage"
+    // from a genuine dropped connection.
+    const isAbort = signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')
+    const isParseError = err instanceof SyntaxError
+    if (isAbort || isParseError) throw err
     throw new Error('Connection to agent lost mid-stream — check the agent and your Settings')
   }
 }
