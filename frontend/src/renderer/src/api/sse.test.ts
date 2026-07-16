@@ -24,4 +24,19 @@ describe('createSseParser', () => {
     feed('event: status\ndata: {"message":"a"}\n\nevent: status\ndata: {"message":"b"}\n\n')
     expect(events.map((e) => e.data.message)).toEqual(['a', 'b'])
   })
+
+  it('parses CRLF-separated events (sse-starlette format)', () => {
+    const events: AgentEvent[] = []
+    const feed = createSseParser((ev) => events.push(ev))
+    feed('event: status\r\ndata: {"message":"analyzing"}\r\n\r\n')
+    expect(events).toEqual([{ event: 'status', data: { message: 'analyzing' } }])
+  })
+
+  it('parses CRLF events split across chunks', () => {
+    const events: AgentEvent[] = []
+    const feed = createSseParser((ev) => events.push(ev))
+    feed('event: result\r\ndata: {"mark')
+    feed('down": "# Hi"}\r\n\r\n')
+    expect(events).toEqual([{ event: 'result', data: { markdown: '# Hi' } }])
+  })
 })

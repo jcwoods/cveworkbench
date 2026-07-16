@@ -4,7 +4,11 @@ export type AgentEvent = { event: string; data: any }
 export function createSseParser(onEvent: (ev: AgentEvent) => void): (chunk: string) => void {
   let buffer = ''
   return (chunk: string) => {
-    buffer += chunk
+    // Normalize line endings so CRLF (sse-starlette's actual output), bare CR,
+    // and bare LF are all handled uniformly. Normalizing the whole concatenated
+    // buffer (rather than the incoming chunk alone) avoids mis-parsing when a
+    // CRLF pair is split across two chunk boundaries.
+    buffer = (buffer + chunk).replace(/\r\n/g, '\n').replace(/\r/g, '\n')
     let sep: number
     while ((sep = buffer.indexOf('\n\n')) >= 0) {
       const block = buffer.slice(0, sep)

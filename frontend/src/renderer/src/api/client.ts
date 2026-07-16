@@ -32,10 +32,14 @@ async function streamAgent(
   const reader = resp.body.getReader()
   const decoder = new TextDecoder()
   const feed = createSseParser(onEvent)
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    feed(decoder.decode(value, { stream: true }))
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      feed(decoder.decode(value, { stream: true }))
+    }
+  } catch (err) {
+    throw new Error('Connection to agent lost mid-stream — check the agent and your Settings')
   }
 }
 

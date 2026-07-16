@@ -4,7 +4,7 @@ import { isValidId, parseIdList } from './ids'
 describe('parseIdList', () => {
   it('accepts CVE and GHSA ids, one per line', () => {
     const { valid, invalid } = parseIdList('CVE-2021-44228\nGHSA-jfh8-c2jp-5v3q\n')
-    expect(valid).toEqual(['CVE-2021-44228', 'GHSA-jfh8-c2jp-5v3q'])
+    expect(valid).toEqual(['CVE-2021-44228', 'ghsa-jfh8-c2jp-5v3q'])
     expect(invalid).toEqual([])
   })
 
@@ -12,6 +12,12 @@ describe('parseIdList', () => {
     const { valid, invalid } = parseIdList('cve-2021-44228\n\nCVE-2021-44228\nnot-an-id\n')
     expect(valid).toEqual(['CVE-2021-44228'])
     expect(invalid).toEqual(['not-an-id'])
+  })
+
+  it('dedupes GHSA ids case-insensitively and outputs lowercase', () => {
+    const { valid, invalid } = parseIdList('GHSA-JFH8-C2JP-5V3Q\nghsa-jfh8-c2jp-5v3q\n')
+    expect(valid).toEqual(['ghsa-jfh8-c2jp-5v3q'])
+    expect(invalid).toEqual([])
   })
 })
 

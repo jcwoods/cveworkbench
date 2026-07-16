@@ -5,9 +5,11 @@ export function isValidId(id: string): boolean {
   return CVE_RE.test(id) || GHSA_RE.test(id)
 }
 
-/** CVE ids normalize to uppercase; GHSA ids keep their (lowercase) form. */
+/** CVE ids normalize to uppercase; GHSA ids normalize to lowercase. */
 export function normalizeId(id: string): string {
-  return id.toUpperCase().startsWith('CVE-') ? id.toUpperCase() : id
+  if (/^cve-/i.test(id)) return id.toUpperCase()
+  if (/^ghsa-/i.test(id)) return id.toLowerCase()
+  return id
 }
 
 export function parseIdList(text: string): { valid: string[]; invalid: string[] } {
