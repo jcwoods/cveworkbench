@@ -1,0 +1,31 @@
+{{- if .Values.agent.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-agent
+  labels:
+    {{- include "cveworkbench.labels" . | nindent 4 }}
+  {{- with .Values.agent.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.agent.ingress.className }}
+  ingressClassName: {{ .Values.agent.ingress.className }}
+  {{- end }}
+  {{- with .Values.agent.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.agent.ingress.host | quote }}
+      http:
+        paths:
+          - path: {{ .Values.agent.ingress.path }}
+            pathType: {{ .Values.agent.ingress.pathType }}
+            backend:
+              service:
+                name: {{ .Release.Name }}-agent
+                port:
+                  number: {{ .Values.agent.service.port }}
+{{- end }}

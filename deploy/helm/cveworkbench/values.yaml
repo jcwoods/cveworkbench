@@ -27,6 +27,14 @@ agent:
   llmProvider: openrouter
   llmModel: anthropic/claude-sonnet-4.5
   resources: {}
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    host: ""
+    path: /
+    pathType: Prefix
+    tls: []
 
 logLevel: INFO
 

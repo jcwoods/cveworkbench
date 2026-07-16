@@ -4,7 +4,7 @@ services:
       context: ..
       dockerfile: mcp-server/Dockerfile
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       NVD_API_TOKEN: ${NVD_API_TOKEN:-}
       KEV_REFRESH_INTERVAL: ${KEV_REFRESH_INTERVAL:-12h}
