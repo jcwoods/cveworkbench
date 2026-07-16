@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Settings } from './global'
+import SettingsView from './views/SettingsView'
 
 type Mode = 'research' | 'triage' | 'settings'
 
@@ -24,7 +25,15 @@ export default function App() {
       </nav>
       {mode === 'research' && <div>Research view (Task 17)</div>}
       {mode === 'triage' && <div>Triage view (Task 18)</div>}
-      {mode === 'settings' && <div>Settings view (Task 16)</div>}
+      {mode === 'settings' && (
+        <SettingsView
+          settings={settings}
+          onSave={(s) => {
+            setSettings(s)
+            window.cveworkbench.setSettings(s)
+          }}
+        />
+      )}
     </div>
   )
 }
