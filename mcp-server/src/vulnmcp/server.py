@@ -1,0 +1,142 @@
+"""FastMCP server exposing vulnerability data tools over SSE (unauthenticated)."""
+import asyncio
+import logging
+import os
+from contextlib import asynccontextmanager
+
+import httpx
+from mcp.server.fastmcp import FastMCP
+
+from .clients import epss, ghsa, nvd, osv
+from .http import NotFoundError, UpstreamError
+from .kev import KevCache, parse_interval
+from .tracing import setup_logging, traced
+
+log = logging.getLogger("vulnmcp.server")
+
+_http: httpx.AsyncClient | None = None
+_kev: KevCache | None = None
+
+
+def configure(http_client: httpx.AsyncClient, kev_cache: KevCache) -> None:
+    global _http, _kev
+    _http = http_client
+    _kev = kev_cache
+
+
+async def _kev_refresh_loop(interval: int) -> None:
+    while True:
+        age = _kev.age_seconds()
+        if age is None or age >= interval:
+            try:
+                count = await _kev.refresh(_http)
+                log.info("KEV catalog refreshed: %d entries", count)
+            except UpstreamError:
+                log.warning("KEV refresh failed; serving existing cache", exc_info=True)
+        await asyncio.sleep(min(interval, 60))
+
+
+@asynccontextmanager
+async def _lifespan(server):
+    configure(
+        httpx.AsyncClient(timeout=30),
+        KevCache(os.environ.get("KEV_DB_PATH", "/data/kev.sqlite")),
+    )
+    interval = parse_interval(os.environ.get("KEV_REFRESH_INTERVAL", "12h"))
+    task = asyncio.create_task(_kev_refresh_loop(interval))
+    try:
+        yield {}
+    finally:
+        task.cancel()
+        await _http.aclose()
+
+
+mcp = FastMCP("vuln-data", lifespan=_lifespan)
+
+
+async def _lookup(fn, vuln_id: str) -> dict | None:
+    try:
+        return await fn(_http, vuln_id)
+    except NotFoundError:
+        return None
+    except UpstreamError as exc:
+        log.warning("lookup via %s failed: %s", fn.__module__, exc)
+        return None
+
+
+@traced("tool.get_vulnerability")
+async def _get_vulnerability(vuln_id: str) -> dict:
+    vid = vuln_id.strip()
+    if vid.upper().startswith("CVE-"):
+        vid = vid.upper()
+        result = await _lookup(nvd.get_cve, vid) or await _lookup(osv.get_vuln, vid)
+    elif vid.upper().startswith("GHSA-"):
+        vid = "GHSA-" + vid[5:].lower()
+        result = await _lookup(ghsa.get_advisory, vid) or await _lookup(osv.get_vuln, vid)
+    else:
+        return {"error": f"unrecognized identifier format: {vuln_id!r} (expected CVE-* or GHSA-*)"}
+    return result or {"error": f"{vid} not found in NVD, GHSA, or OSV"}
+
+
+@traced("tool.search_by_date_range")
+async def _search_by_date_range(source: str, start_date: str, end_date: str, date_type: str) -> list | dict:
+    if date_type not in ("published", "modified"):
+        return {"error": f"date_type must be 'published' or 'modified', got {date_type!r}"}
+    if source == "nvd":
+        return await nvd.search(_http, start_date, end_date, date_type)
+    if source == "ghsa":
+        return await ghsa.search(_http, start_date, end_date, date_type)
+    if source == "osv":
+        return {"error": "OSV does not support date-range queries; use source 'nvd' or 'ghsa'"}
+    return {"error": f"unknown source {source!r} (expected nvd, ghsa, or osv)"}
+
+
+@traced("tool.get_epss")
+async def _get_epss(cve_ids: list[str]) -> list[dict]:
+    return await epss.get_scores(_http, cve_ids)
+
+
+@traced("tool.get_kev")
+async def _get_kev(cve_id: str | None) -> dict:
+    return _kev.lookup(cve_id) if cve_id else _kev.summary()
+
+
+@mcp.tool()
+async def get_vulnerability(vuln_id: str) -> dict:
+    """Fetch one vulnerability by CVE or GHSA identifier. Returns normalized JSON
+    (description, severity/CVSS, CWEs, affected packages/CPEs, references)."""
+    return await _get_vulnerability(vuln_id)
+
+
+@mcp.tool()
+async def search_by_date_range(
+    source: str, start_date: str, end_date: str, date_type: str = "published"
+) -> list | dict:
+    """Search vulnerabilities by date range. source: nvd|ghsa. date_type:
+    published|modified. Dates are YYYY-MM-DD."""
+    return await _search_by_date_range(source, start_date, end_date, date_type)
+
+
+@mcp.tool()
+async def get_epss(cve_ids: list[str]) -> list[dict]:
+    """Fetch EPSS exploit-probability scores and percentiles for a list of CVE ids."""
+    return await _get_epss(cve_ids)
+
+
+@mcp.tool()
+async def get_kev(cve_id: str | None = None) -> dict:
+    """Check the CISA Known Exploited Vulnerabilities catalog (local cache).
+    With cve_id: that entry or listed=false. Without: catalog summary."""
+    return await _get_kev(cve_id)
+
+
+def main() -> None:
+    setup_logging()
+    mcp.settings.host = os.environ.get("MCP_HOST", "0.0.0.0")
+    mcp.settings.port = int(os.environ.get("MCP_PORT", "8080"))
+    log.info("starting vuln-data MCP server (SSE) on %s:%s", mcp.settings.host, mcp.settings.port)
+    mcp.run(transport="sse")
+
+
+if __name__ == "__main__":
+    main()
