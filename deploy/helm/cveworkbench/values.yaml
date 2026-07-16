@@ -1,0 +1,40 @@
+mcpServer:
+  image:
+    repository: cveworkbench-mcp
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  service:
+    type: ClusterIP
+    port: 8080
+  kevRefreshInterval: 12h
+  # Set persistence.enabled to keep the KEV cache across pod restarts.
+  persistence:
+    enabled: false
+    size: 1Gi
+    storageClassName: ""
+  resources: {}
+
+agent:
+  image:
+    repository: cveworkbench-agent
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  service:
+    type: ClusterIP
+    port: 8000
+  llmProvider: openrouter
+  llmModel: anthropic/claude-sonnet-4.5
+  resources: {}
+
+logLevel: INFO
+
+# Provide token values here, or set existingSecret to use a pre-created Secret
+# containing keys: OPENROUTER_API_TOKEN, TAVILY_API_KEY, NVD_API_TOKEN, AGENT_BEARER_TOKEN.
+secrets:
+  existingSecret: ""
+  openrouterApiToken: ""
+  tavilyApiKey: ""
+  nvdApiToken: ""
+  agentBearerToken: ""
