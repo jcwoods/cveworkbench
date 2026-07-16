@@ -61,16 +61,24 @@ fetched and returned in JSON format.
 | `get_vulnerability(id)` | Routes `CVE-*` to NVD (OSV fallback), `GHSA-*` to the GitHub Advisory API (OSV fallback). Returns normalized JSON: id, description, severity/CVSS, CWE, CPEs/affected packages, references. |
 | `search_by_date_range(source, start_date, end_date, date_type)` | `source` = nvd \| ghsa \| osv; `date_type` = published \| modified. Returns matching vulnerability summaries. |
 | `get_epss(cve_ids)` | Batch query to `https://api.first.org/data/v1/epss`. Returns score + percentile per ID. |
-| `get_kev(cve_id?)` | Served from the local KEV cache. With an ID, returns that entry (or a not-listed marker); without, returns the full catalog summary. |
+| `get_kev(cve_id?)` | Served from the local KEV SQLite cache (indexed lookup by identifier). With an ID, returns that entry (or a not-listed marker); without, returns the full catalog summary. |
 
 ### KEV cache
 
-- CISA KEV JSON downloaded to a local cache file (path configurable, default
-  `/data/kev.json` — a volume in both compose and Helm).
+- CISA KEV JSON is downloaded and loaded into a local **SQLite3 database** (path
+  configurable via `KEV_DB_PATH`, default `/data/kev.sqlite` — a volume in both
+  compose and Helm).
+- Schema: a `kev_entries` table with one row per catalog entry (all CISA fields
+  preserved, plus the raw entry JSON) and a **unique index on the vulnerability
+  identifier (`cve_id`)** for fast lookups; a `kev_meta` table records catalog
+  version, date released, and last refresh time.
+- Each refresh replaces the table contents in a single transaction, so lookups never
+  observe a partially loaded catalog.
 - A background task refreshes the cache on a cadence set by `KEV_REFRESH_INTERVAL`
   (duration string: `2h`, `12h`, `24h`; default `12h`).
-- Refresh on startup if cache is missing or stale; a stale cache is still served if a
-  refresh fails (with a logged warning and a `cache_age` field in responses).
+- Refresh on startup if the database is missing or stale; a stale database is still
+  served if a refresh fails (with a logged warning and a `cache_age` field in
+  responses).
 
 ### NVD API token
 
@@ -228,8 +236,9 @@ One chart containing:
 
 ## Testing
 
-- **mcp-server**: `pytest` + `respx` mocks for NVD/GHSA/OSV/EPSS clients; KEV cache
-  refresh/staleness unit tests; tool-level tests via the FastMCP in-memory client.
+- **mcp-server**: `pytest` + `respx` mocks for NVD/GHSA/OSV/EPSS clients; KEV SQLite
+  cache tests (load, indexed lookup, transactional refresh, staleness); tool-level
+  tests via the FastMCP in-memory client.
 - **agent**: unit tests with a fake `LLMProvider` returning canned tool-call/response
   sequences; triage JSON validation tests (valid, partial, malformed); auth
   middleware tests; SSE event ordering tests.
