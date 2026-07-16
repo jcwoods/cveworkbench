@@ -1,0 +1,30 @@
+import pytest
+from langchain_core.language_models.chat_models import BaseChatModel
+
+from cveagent.providers import get_provider
+from cveagent.providers.base import ProviderConfigError
+
+
+def test_openrouter_requires_token(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_TOKEN", raising=False)
+    with pytest.raises(ProviderConfigError, match="OPENROUTER_API_TOKEN"):
+        get_provider("openrouter")
+
+
+def test_openrouter_builds_chat_model(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_TOKEN", "or-test-token")
+    monkeypatch.setenv("LLM_MODEL", "anthropic/claude-sonnet-4.5")
+    model = get_provider("openrouter").get_chat_model()
+    assert isinstance(model, BaseChatModel)
+    assert model.model_name == "anthropic/claude-sonnet-4.5"
+
+
+def test_provider_selected_from_env(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_TOKEN", "or-test-token")
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    assert get_provider().name == "openrouter"
+
+
+def test_unknown_provider_rejected():
+    with pytest.raises(ProviderConfigError, match="unknown"):
+        get_provider("does-not-exist")
