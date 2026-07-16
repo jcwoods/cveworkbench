@@ -1,0 +1,67 @@
+import type { Settings } from '../global'
+import { createSseParser, type AgentEvent } from './sse'
+
+export function baseUrl(settings: Settings): string {
+  return `${settings.tls ? 'https' : 'http'}://${settings.host}:${settings.port}`
+}
+
+async function streamAgent(
+  path: string,
+  body: unknown,
+  settings: Settings,
+  onEvent: (ev: AgentEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  let resp: Response
+  try {
+    resp = await fetch(baseUrl(settings) + path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${settings.token}`
+      },
+      body: JSON.stringify(body),
+      signal
+    })
+  } catch (err) {
+    throw new Error(`Cannot reach agent at ${baseUrl(settings)} — check host/port in Settings`)
+  }
+  if (resp.status === 401) throw new Error('Unauthorized — check your bearer token in Settings')
+  if (!resp.ok || !resp.body) throw new Error(`Agent request failed: HTTP ${resp.status}`)
+
+  const reader = resp.body.getReader()
+  const decoder = new TextDecoder()
+  const feed = createSseParser(onEvent)
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    feed(decoder.decode(value, { stream: true }))
+  }
+}
+
+export function streamResearch(
+  id: string,
+  settings: Settings,
+  onEvent: (ev: AgentEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  return streamAgent('/api/research', { id }, settings, onEvent, signal)
+}
+
+export function streamTriage(
+  ids: string[],
+  settings: Settings,
+  onEvent: (ev: AgentEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  return streamAgent('/api/triage', { ids }, settings, onEvent, signal)
+}
+
+export async function testConnection(settings: Settings): Promise<boolean> {
+  try {
+    const resp = await fetch(`${baseUrl(settings)}/healthz`)
+    return resp.ok
+  } catch {
+    return false
+  }
+}

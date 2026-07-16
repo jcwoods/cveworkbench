@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { createSseParser, type AgentEvent } from './sse'
+
+describe('createSseParser', () => {
+  it('parses complete events', () => {
+    const events: AgentEvent[] = []
+    const feed = createSseParser((ev) => events.push(ev))
+    feed('event: token\ndata: {"text": "Hello"}\n\n')
+    expect(events).toEqual([{ event: 'token', data: { text: 'Hello' } }])
+  })
+
+  it('handles events split across chunks', () => {
+    const events: AgentEvent[] = []
+    const feed = createSseParser((ev) => events.push(ev))
+    feed('event: result\ndata: {"mark')
+    expect(events).toHaveLength(0)
+    feed('down": "# Hi"}\n\n')
+    expect(events).toEqual([{ event: 'result', data: { markdown: '# Hi' } }])
+  })
+
+  it('parses multiple events in one chunk', () => {
+    const events: AgentEvent[] = []
+    const feed = createSseParser((ev) => events.push(ev))
+    feed('event: status\ndata: {"message":"a"}\n\nevent: status\ndata: {"message":"b"}\n\n')
+    expect(events.map((e) => e.data.message)).toEqual(['a', 'b'])
+  })
+})
