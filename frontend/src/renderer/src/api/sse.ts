@@ -14,9 +14,9 @@ export function createSseParser(onEvent: (ev: AgentEvent) => void): (chunk: stri
     pendingCr = raw.endsWith('\r')
     if (pendingCr) raw = raw.slice(0, -1)
     // Normalize line endings so CRLF (sse-starlette's actual output), bare CR,
-    // and bare LF are all handled uniformly. Normalizing the whole concatenated
-    // buffer (rather than the incoming chunk alone) avoids mis-parsing when a
-    // CRLF pair is split across two chunk boundaries.
+    // and bare LF are all handled uniformly. The pendingCr hold-back above (not
+    // this normalization) is what protects against a CRLF pair split across
+    // two chunk boundaries.
     buffer = (buffer + raw).replace(/\r\n/g, '\n').replace(/\r/g, '\n')
     let sep: number
     while ((sep = buffer.indexOf('\n\n')) >= 0) {

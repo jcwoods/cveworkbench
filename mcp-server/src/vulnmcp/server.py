@@ -8,7 +8,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 
 from .clients import epss, ghsa, nvd, osv
-from .http import NotFoundError, UpstreamError
+from .http import NotFoundError
 from .kev import KevCache, parse_interval
 from .tracing import setup_logging, traced
 

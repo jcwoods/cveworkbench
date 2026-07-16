@@ -14,7 +14,7 @@ Electron UI  ──HTTP+SSE (bearer)──▶  agent :8000  ──MCP/SSE──�
 
 - **`frontend/`** — Electron + React desktop app. Three views: Research, Triage, and Settings (agent host/port/TLS/bearer token). Streams agent output over SSE and renders it live; research results can be exported to PDF.
 - **`agent/`** — FastAPI service on port 8000. Exposes `POST /api/research` and `POST /api/triage`, both protected by a bearer token and both returning `EventSourceResponse` streams of `status` / `token` / `tool_call` / `result` / `error` events. Internally it builds a LangGraph ReAct agent (`langchain.agents.create_agent`) wired to the MCP server's tools via `langchain-mcp-adapters`, plus Tavily search/extract tools in research mode, and streams the run's intermediate steps and final answer back to the client.
-- **`mcp-server/`** — FastMCP server on port 8080, exposed over SSE, with no auth of its own (it is only reachable from the agent, never from the UI). It exposes four tools — `get_vulnerability`, `search_by_date_range`, `get_epss`, `get_kev` — backed by clients for NVD, GHSA, OSV, and EPSS, plus a locally cached, periodically refreshed copy of the CISA KEV catalog in SQLite.
+- **`mcp-server/`** — FastMCP server on port 8080, exposed over SSE, with no auth of its own; it is unauthenticated by design and reachable by the agent over the internal Docker/Kubernetes network, and in the Compose deployment its published port is bound to localhost only (`127.0.0.1:8080`), not exposed on all host interfaces. It exposes four tools — `get_vulnerability`, `search_by_date_range`, `get_epss`, `get_kev` — backed by clients for NVD, GHSA, OSV, and EPSS, plus a locally cached, periodically refreshed copy of the CISA KEV catalog in SQLite.
 
 ## Configuration
 
@@ -97,14 +97,14 @@ helm install cveworkbench deploy/helm/cveworkbench \
   --set secrets.tavilyApiKey=<your-tavily-key>
 ```
 
-Or, to reuse an existing Kubernetes Secret (must contain the keys `OPENROUTER_API_TOKEN`, `TAVILY_API_KEY`, `NVD_API_TOKEN`, `AGENT_BEARER_TOKEN`):
+Or, to reuse an existing Kubernetes Secret (must contain the key `OPENROUTER_API_TOKEN`; `TAVILY_API_KEY`, `NVD_API_TOKEN`, and `AGENT_BEARER_TOKEN` are optional):
 
 ```bash
 helm install cveworkbench deploy/helm/cveworkbench \
   --set secrets.existingSecret=my-cveworkbench-secret
 ```
 
-See `deploy/helm/cveworkbench/values.yaml` for the full set of overridable values (replica counts, image repositories/tags, service types, KEV cache persistence, resource limits, log level).
+See `deploy/helm/cveworkbench/values.yaml` for the full set of overridable values (replica counts, image repositories/tags, service types, KEV cache persistence, resource limits, log level). An optional Ingress for the agent can be enabled via `agent.ingress.enabled` (plus `agent.ingress.host` and friends).
 
 ## PDF export
 
