@@ -24,7 +24,7 @@ ipcMain.handle('export-pdf', async (_event, html: string, defaultName: string) =
     await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
     const pdf = await win.webContents.printToPDF({
       printBackground: true,
-      margins: { top: 0.5, bottom: 0.5, left: 0.5, right: 0.5 }
+      margins: { marginType: 'custom', top: 48, bottom: 48, left: 48, right: 48 }
     })
     await writeFile(filePath, pdf)
     return { saved: true, filePath }
