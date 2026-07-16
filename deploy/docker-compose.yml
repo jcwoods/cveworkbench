@@ -1,0 +1,36 @@
+services:
+  mcp-server:
+    build:
+      context: ..
+      dockerfile: mcp-server/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      NVD_API_TOKEN: ${NVD_API_TOKEN:-}
+      KEV_REFRESH_INTERVAL: ${KEV_REFRESH_INTERVAL:-12h}
+      KEV_DB_PATH: /data/kev.sqlite
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - kev-data:/data
+    restart: unless-stopped
+
+  agent:
+    build:
+      context: ..
+      dockerfile: agent/Dockerfile
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mcp-server
+    environment:
+      OPENROUTER_API_TOKEN: ${OPENROUTER_API_TOKEN:?OPENROUTER_API_TOKEN is required}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openrouter}
+      LLM_MODEL: ${LLM_MODEL:-anthropic/claude-sonnet-4.5}
+      MCP_SERVER_URL: http://mcp-server:8080/sse
+      AGENT_BEARER_TOKEN: ${AGENT_BEARER_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    restart: unless-stopped
+
+volumes:
+  kev-data:
