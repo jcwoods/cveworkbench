@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import Store from 'electron-store'
 import { join } from 'node:path'
+import { writeFile } from 'node:fs/promises'
 
 export type Settings = { host: string; port: number; tls: boolean; token: string }
 
@@ -12,8 +13,25 @@ ipcMain.handle('settings:get', () => store.get('settings'))
 ipcMain.handle('settings:set', (_event, settings: Settings) => {
   store.set('settings', settings)
 })
-// Registered now so the preload API is stable; implemented in the PDF export task.
-ipcMain.handle('export-pdf', async () => ({ saved: false }))
+ipcMain.handle('export-pdf', async (_event, html: string, defaultName: string) => {
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    defaultPath: defaultName,
+    filters: [{ name: 'PDF', extensions: ['pdf'] }]
+  })
+  if (canceled || !filePath) return { saved: false }
+  const win = new BrowserWindow({ show: false })
+  try {
+    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
+    const pdf = await win.webContents.printToPDF({
+      printBackground: true,
+      margins: { top: 0.5, bottom: 0.5, left: 0.5, right: 0.5 }
+    })
+    await writeFile(filePath, pdf)
+    return { saved: true, filePath }
+  } finally {
+    win.destroy()
+  }
+})
 
 function createWindow(): void {
   const win = new BrowserWindow({
