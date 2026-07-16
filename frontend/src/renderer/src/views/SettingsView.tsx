@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Settings } from '../global'
 import { testConnection } from '../api/client'
 
@@ -12,17 +12,23 @@ export default function SettingsView({
   const [draft, setDraft] = useState<Settings>({ ...settings })
   const [testResult, setTestResult] = useState<'idle' | 'testing' | 'ok' | 'fail'>('idle')
   const [saved, setSaved] = useState(false)
+  const testSeq = useRef(0)
 
   const update = (patch: Partial<Settings>) => {
     setDraft((d) => ({ ...d, ...patch }))
     setSaved(false)
     setTestResult('idle')
+    testSeq.current++
   }
 
   const runTest = async () => {
+    const seq = ++testSeq.current
     setTestResult('testing')
-    setTestResult((await testConnection(draft)) ? 'ok' : 'fail')
+    const ok = await testConnection(draft)
+    if (seq === testSeq.current) setTestResult(ok ? 'ok' : 'fail')
   }
+
+  const portInvalid = draft.port < 1 || draft.port > 65535
 
   return (
     <div className="view">
@@ -34,8 +40,12 @@ export default function SettingsView({
         <input
           type="number"
           value={draft.port}
-          onChange={(e) => update({ port: Number(e.target.value) })}
+          onChange={(e) => {
+            const port = Number(e.target.value)
+            update({ port: Number.isInteger(port) && port >= 1 && port <= 65535 ? port : 0 })
+          }}
         />
+        {portInvalid && <span className="error">Enter a port between 1 and 65535</span>}
         <label>
           <input
             type="checkbox"
@@ -51,12 +61,15 @@ export default function SettingsView({
           onChange={(e) => update({ token: e.target.value })}
         />
         <div className="row">
-          <button onClick={runTest}>Test connection</button>
+          <button onClick={runTest} disabled={testResult === 'testing' || portInvalid}>
+            Test connection
+          </button>
           {testResult === 'testing' && <span>testing…</span>}
           {testResult === 'ok' && <span>✓ reachable</span>}
           {testResult === 'fail' && <span className="error">✗ unreachable</span>}
           <button
             className="primary"
+            disabled={portInvalid}
             onClick={() => {
               onSave(draft)
               setSaved(true)
