@@ -31,7 +31,7 @@ async def _kev_refresh_loop(interval: int) -> None:
             try:
                 count = await _kev.refresh(_http)
                 log.info("KEV catalog refreshed: %d entries", count)
-            except UpstreamError:
+            except Exception:
                 log.warning("KEV refresh failed; serving existing cache", exc_info=True)
         await asyncio.sleep(min(interval, 60))
 
@@ -59,7 +59,7 @@ async def _lookup(fn, vuln_id: str) -> dict | None:
         return await fn(_http, vuln_id)
     except NotFoundError:
         return None
-    except UpstreamError as exc:
+    except Exception as exc:
         log.warning("lookup via %s failed: %s", fn.__module__, exc)
         return None
 
