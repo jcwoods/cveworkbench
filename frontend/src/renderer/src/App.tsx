@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Settings } from './global'
+import ResearchView from './views/ResearchView'
 import SettingsView from './views/SettingsView'
 
 type Mode = 'research' | 'triage' | 'settings'
@@ -7,12 +8,18 @@ type Mode = 'research' | 'triage' | 'settings'
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [mode, setMode] = useState<Mode>('research')
+  const [researchId, setResearchId] = useState('')
 
   useEffect(() => {
     window.cveworkbench.getSettings().then(setSettings)
   }, [])
 
   if (!settings) return null
+
+  const openResearch = (id: string) => {
+    setResearchId(id)
+    setMode('research')
+  }
 
   return (
     <div className="app">
@@ -23,7 +30,7 @@ export default function App() {
           </button>
         ))}
       </nav>
-      {mode === 'research' && <div>Research view (Task 17)</div>}
+      {mode === 'research' && <ResearchView settings={settings} initialId={researchId} />}
       {mode === 'triage' && <div>Triage view (Task 18)</div>}
       {mode === 'settings' && (
         <SettingsView
