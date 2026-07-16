@@ -85,8 +85,8 @@ export default function TriageView({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="clickable" onClick={() => onSelect(row.id)}>
+            {rows.map((row, i) => (
+              <tr key={`${row.id}-${i}`} className="clickable" onClick={() => onSelect(row.id)}>
                 <td>{row.id}</td>
                 <td>
                   {row.error ? (
