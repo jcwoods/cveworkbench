@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Settings } from './global'
 import ResearchView from './views/ResearchView'
+import TriageView from './views/TriageView'
 import SettingsView from './views/SettingsView'
 
 type Mode = 'research' | 'triage' | 'settings'
@@ -31,7 +32,7 @@ export default function App() {
         ))}
       </nav>
       {mode === 'research' && <ResearchView settings={settings} initialId={researchId} />}
-      {mode === 'triage' && <div>Triage view (Task 18)</div>}
+      {mode === 'triage' && <TriageView settings={settings} onSelect={openResearch} />}
       {mode === 'settings' && (
         <SettingsView
           settings={settings}
