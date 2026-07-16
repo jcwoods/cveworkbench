@@ -1,5 +1,6 @@
 """Parse and validate the triage agent's JSON output."""
 import json
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -25,18 +26,38 @@ class TriageRow(BaseModel):
         return "IGNORE" if text == "IGNORED" else text
 
 
+_FENCE_RE = re.compile(r"```(?:json)?\s*\n?(.*?)```", re.DOTALL)
+
+
+def _decode_list_at_brackets(text: str) -> list | None:
+    """Try json.JSONDecoder().raw_decode at each '[' in text, returning the
+    first value that decodes successfully and is a list. Trailing prose
+    after the JSON is tolerated by raw_decode; leading prose containing
+    brackets is tolerated by trying every '[' position in turn.
+    """
+    decoder = json.JSONDecoder()
+    idx = text.find("[")
+    while idx != -1:
+        try:
+            data, _ = decoder.raw_decode(text, idx)
+        except json.JSONDecodeError:
+            idx = text.find("[", idx + 1)
+            continue
+        if isinstance(data, list):
+            return data
+        idx = text.find("[", idx + 1)
+    return None
+
+
 def _extract_json_list(text: str) -> list:
-    start = text.find("[")
-    end = text.rfind("]")
-    if start == -1 or end <= start:
-        raise TriageParseError("no JSON list found in model output")
-    try:
-        data = json.loads(text[start : end + 1])
-    except json.JSONDecodeError as exc:
-        raise TriageParseError(f"JSON parse failed: {exc}") from exc
-    if not isinstance(data, list):
-        raise TriageParseError("top-level JSON value is not a list")
-    return data
+    for match in _FENCE_RE.finditer(text):
+        data = _decode_list_at_brackets(match.group(1))
+        if data is not None:
+            return data
+    data = _decode_list_at_brackets(text)
+    if data is not None:
+        return data
+    raise TriageParseError("no JSON list found in model output")
 
 
 def parse_triage_output(text: str) -> list[dict]:

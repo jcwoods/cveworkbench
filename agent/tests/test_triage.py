@@ -33,3 +33,24 @@ def test_invalid_row_flagged_not_dropped():
 def test_unparseable_output_raises():
     with pytest.raises(TriageParseError):
         parse_triage_output("I could not triage anything, sorry.")
+
+
+def test_brackets_in_leading_prose_tolerated():
+    text = 'Affected range [1.0.0, 2.0.0) noted.\n[{"id": "CVE-2020-1", "priority": "P1"}]'
+    rows = parse_triage_output(text)
+    assert rows == [
+        {"id": "CVE-2020-1", "priority": "P1", "vendor": "", "product": "",
+         "versions": [], "summary": "", "desc": ""}
+    ]
+
+
+def test_brackets_in_trailing_prose_tolerated():
+    text = '[{"id": "CVE-2020-2", "priority": "P2"}]\nSee [ref] for details.'
+    rows = parse_triage_output(text)
+    assert rows[0]["id"] == "CVE-2020-2"
+
+
+def test_fenced_block_preferred_over_prose_brackets():
+    text = 'Notes [a] and [b].\n```json\n[{"id": "CVE-2020-3", "priority": "P0"}]\n```\nMore [notes].'
+    rows = parse_triage_output(text)
+    assert rows[0]["id"] == "CVE-2020-3"
