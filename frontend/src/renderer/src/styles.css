@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: #1a1a2e; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+nav { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; border-bottom: 1px solid #ddd; }
+nav button { padding: 0.4rem 1rem; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; }
+nav button.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+main, .view { flex: 1; overflow: auto; padding: 1rem; }
+.error { color: #b00020; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #ddd; padding: 0.4rem 0.6rem; text-align: left; font-size: 0.9rem; }
+th { background: #f5f5f7; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: #f0f4ff; }
+.priority-P0 { color: #fff; background: #b00020; padding: 0.1rem 0.5rem; border-radius: 4px; }
+.priority-P1 { color: #fff; background: #d2691e; padding: 0.1rem 0.5rem; border-radius: 4px; }
+.priority-P2 { color: #1a1a2e; background: #ffd54f; padding: 0.1rem 0.5rem; border-radius: 4px; }
+.priority-IGNORE { color: #555; background: #e0e0e0; padding: 0.1rem 0.5rem; border-radius: 4px; }
+.timeline { border: 1px solid #e0e0e0; border-radius: 6px; margin: 0.75rem 0; font-size: 0.85rem; }
+.timeline summary { padding: 0.4rem 0.75rem; cursor: pointer; background: #f5f5f7; }
+.timeline li { padding: 0.15rem 0.75rem; list-style: none; font-family: monospace; }
+.markdown { max-width: 60rem; line-height: 1.55; }
+.markdown pre { background: #f5f5f7; padding: 0.75rem; overflow-x: auto; border-radius: 6px; }
+fieldset { border: 1px solid #ddd; border-radius: 6px; max-width: 28rem; }
+label { display: block; margin: 0.5rem 0 0.15rem; font-size: 0.85rem; }
+input[type='text'], input[type='number'], input[type='password'], textarea { width: 100%; padding: 0.4rem; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; }
+textarea { font-family: monospace; min-height: 10rem; }
+.row { display: flex; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+button.primary { background: #2547d0; color: #fff; border: none; padding: 0.5rem 1.25rem; border-radius: 6px; cursor: pointer; }
+button.primary:disabled { background: #9aa7d9; }

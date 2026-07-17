@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-agent
+  labels:
+    app.kubernetes.io/name: agent
+    {{- include "cveworkbench.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.agent.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agent
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: agent
+          image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag }}"
+          imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
+          ports:
+            - containerPort: 8000
+          env:
+            - name: MCP_SERVER_URL
+              value: "http://{{ .Release.Name }}-mcp-server:{{ .Values.mcpServer.service.port }}/sse"
+            - name: LLM_PROVIDER
+              value: {{ .Values.agent.llmProvider | quote }}
+            - name: LLM_MODEL
+              value: {{ .Values.agent.llmModel | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: OPENROUTER_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cveworkbench.secretName" . }}
+                  key: OPENROUTER_API_TOKEN
+            - name: TAVILY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cveworkbench.secretName" . }}
+                  key: TAVILY_API_KEY
+                  optional: true
+            - name: AGENT_BEARER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cveworkbench.secretName" . }}
+                  key: AGENT_BEARER_TOKEN
+                  optional: true
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+          resources:
+            {{- toYaml .Values.agent.resources | nindent 12 }}
