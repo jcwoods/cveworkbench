@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 
 from .clients import epss, ghsa, nvd, osv
 from .http import NotFoundError
@@ -51,7 +52,33 @@ async def _lifespan(server):
         await _http.aclose()
 
 
-mcp = FastMCP("vuln-data", lifespan=_lifespan)
+def _transport_security() -> TransportSecuritySettings:
+    """Host-header validation policy.
+
+    This server is unauthenticated by design and reached via its service name
+    (e.g. Host: mcp-server:8080), which FastMCP's localhost-only default
+    rejects with 421. Set MCP_ALLOWED_HOSTS (comma-separated, ':*' port
+    wildcards allowed) to re-enable DNS-rebinding protection with an explicit
+    allowlist.
+    """
+    allowed = os.environ.get("MCP_ALLOWED_HOSTS", "")
+    hosts = [h.strip() for h in allowed.split(",") if h.strip()]
+    if hosts:
+        return TransportSecuritySettings(
+            enable_dns_rebinding_protection=True, allowed_hosts=hosts
+        )
+    return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+
+
+# Host/port must be set at construction: FastMCP decides its transport-security
+# defaults from the host it sees here, so mutating settings later is too late.
+mcp = FastMCP(
+    "vuln-data",
+    lifespan=_lifespan,
+    host=os.environ.get("MCP_HOST", "0.0.0.0"),
+    port=int(os.environ.get("MCP_PORT", "8080")),
+    transport_security=_transport_security(),
+)
 
 
 async def _lookup(fn, vuln_id: str) -> dict | None:
@@ -132,8 +159,6 @@ async def get_kev(cve_id: str | None = None) -> dict:
 
 def main() -> None:
     setup_logging()
-    mcp.settings.host = os.environ.get("MCP_HOST", "0.0.0.0")
-    mcp.settings.port = int(os.environ.get("MCP_PORT", "8080"))
     log.info("starting vuln-data MCP server (SSE) on %s:%s", mcp.settings.host, mcp.settings.port)
     mcp.run(transport="sse")
 

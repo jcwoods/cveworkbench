@@ -85,3 +85,25 @@ async def test_kev_refresh_loop_survives_malformed_catalog(tmp_path, monkeypatch
         task.cancel()
     assert alive, "refresh loop must survive non-UpstreamError failures"
     assert any("KEV refresh failed" in r.getMessage() for r in caplog.records)
+
+
+def test_sse_app_accepts_service_name_host():
+    """Docker-network clients send Host: mcp-server:8080; must not be rejected (421)."""
+    from starlette.testclient import TestClient
+
+    client = TestClient(server.mcp.sse_app())
+    resp = client.post("/messages/", headers={"host": "mcp-server:8080"}, json={})
+    assert resp.status_code != 421
+
+
+def test_transport_security_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("MCP_ALLOWED_HOSTS", raising=False)
+    settings = server._transport_security()
+    assert settings.enable_dns_rebinding_protection is False
+
+
+def test_transport_security_from_env(monkeypatch):
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "mcp.example.com:8080, internal:*")
+    settings = server._transport_security()
+    assert settings.enable_dns_rebinding_protection is True
+    assert settings.allowed_hosts == ["mcp.example.com:8080", "internal:*"]

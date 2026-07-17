@@ -26,6 +26,7 @@ All configuration is via environment variables.
 | --- | --- | --- |
 | `MCP_HOST` | `0.0.0.0` | Interface the SSE server binds to. |
 | `MCP_PORT` | `8080` | Port the SSE server listens on. |
+| `MCP_ALLOWED_HOSTS` | *(unset)* | Comma-separated Host-header allowlist (`:*` port wildcards allowed). When set, DNS-rebinding protection is enabled with this allowlist; when unset, host validation is disabled so internal clients can connect via the service name. |
 | `KEV_DB_PATH` | `/data/kev.sqlite` | Path to the SQLite file backing the local CISA KEV cache. |
 | `KEV_REFRESH_INTERVAL` | `12h` | How often the KEV catalog is re-fetched (accepts durations like `30m`, `12h`, `1d`). |
 | `NVD_API_TOKEN` | unset | Optional NIST NVD API key; sent as the `apiKey` header when set, raising NVD's rate limits. |
