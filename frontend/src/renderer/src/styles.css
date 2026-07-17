@@ -27,3 +27,16 @@ textarea { font-family: monospace; min-height: 10rem; }
 .row { display: flex; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
 button.primary { background: #2547d0; color: #fff; border: none; padding: 0.5rem 1.25rem; border-radius: 6px; cursor: pointer; }
 button.primary:disabled { background: #9aa7d9; }
+.tabstrip { display: flex; align-items: center; gap: 2px; padding: 0.4rem 0.5rem 0; border-bottom: 1px solid #ddd; background: #f5f5f7; overflow-x: auto; }
+.tab { display: flex; align-items: center; gap: 0.4rem; max-width: 14rem; padding: 0.35rem 0.6rem; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #e9e9ee; cursor: pointer; font-size: 0.85rem; white-space: nowrap; }
+.tab.active { background: #fff; font-weight: 600; }
+.tab-title { overflow: hidden; text-overflow: ellipsis; }
+.tab-running { color: #2547d0; font-size: 0.6rem; }
+.tab-close { border: none; background: none; cursor: pointer; font-size: 0.9rem; padding: 0 0.1rem; color: #666; border-radius: 3px; }
+.tab-close:hover { background: #ccc; color: #000; }
+.tab-new, .tab-gear { border: none; background: none; cursor: pointer; font-size: 1rem; padding: 0.2rem 0.5rem; border-radius: 4px; }
+.tab-new:hover, .tab-gear:hover { background: #ddd; }
+.tabstrip-spacer { flex: 1; }
+.launcher section { margin-bottom: 2rem; max-width: 40rem; }
+.priority-P0.has-reason, .priority-P1.has-reason, .priority-P2.has-reason, .priority-IGNORE.has-reason { text-decoration: underline dotted; cursor: help; }
+.stale-banner { background: #fff3cd; border: 1px solid #ffe08a; color: #7a5c00; padding: 0.5rem 0.75rem; border-radius: 6px; margin: 0.5rem 0; font-size: 0.9rem; }
