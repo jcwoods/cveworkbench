@@ -3,11 +3,17 @@ import Store from 'electron-store'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 
-export type Settings = { host: string; port: number; tls: boolean; token: string }
+export type Settings = {
+  host: string
+  port: number
+  tls: boolean
+  token: string
+  modelTier: 'high' | 'medium' | 'low'
+}
 
 const store = new Store<{ settings: Settings; tabs: unknown[] }>({
   defaults: {
-    settings: { host: 'localhost', port: 8000, tls: false, token: '' },
+    settings: { host: 'localhost', port: 8000, tls: false, token: '', modelTier: 'high' },
     tabs: []
   }
 })

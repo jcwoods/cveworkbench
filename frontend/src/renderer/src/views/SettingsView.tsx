@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Settings } from '../global'
+import { MODEL_TIERS } from '../api/models'
 import { testConnection } from '../api/client'
 
 export default function SettingsView({
@@ -60,6 +61,17 @@ export default function SettingsView({
           value={draft.token}
           onChange={(e) => update({ token: e.target.value })}
         />
+        <label>Model cost</label>
+        <select
+          value={draft.modelTier ?? 'high'}
+          onChange={(e) => update({ modelTier: e.target.value as Settings['modelTier'] })}
+        >
+          {Object.entries(MODEL_TIERS).map(([tier, { label }]) => (
+            <option key={tier} value={tier}>
+              {label}
+            </option>
+          ))}
+        </select>
         <div className="row">
           <button onClick={runTest} disabled={testResult === 'testing' || portInvalid}>
             Test connection

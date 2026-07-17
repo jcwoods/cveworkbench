@@ -1,4 +1,10 @@
-export type Settings = { host: string; port: number; tls: boolean; token: string }
+export type Settings = {
+  host: string
+  port: number
+  tls: boolean
+  token: string
+  modelTier: 'high' | 'medium' | 'low'
+}
 
 declare global {
   interface Window {
