@@ -88,3 +88,19 @@ async def test_failure_yields_terminal_error(monkeypatch, prompts):
 def test_load_prompt_reads_mode_file(prompts):
     assert runner.load_prompt("research") == "You are a research analyst."
     assert runner.load_prompt("triage") == "You are a triage analyst."
+
+
+async def test_model_name_reaches_provider(monkeypatch, prompts):
+    captured = {}
+
+    class FakeProvider:
+        def get_chat_model(self, model=None):
+            captured["model"] = model
+            return object()
+
+    monkeypatch.setattr(runner, "get_provider", lambda: FakeProvider())
+    monkeypatch.setattr(
+        runner, "create_react_agent", lambda *a, **k: StubAgent(make_events("# R"))
+    )
+    await collect(runner.run_agent("research", "CVE-2024-3094", tools=[], model_name="deepseek/deepseek-r1"))
+    assert captured["model"] == "deepseek/deepseek-r1"

@@ -66,7 +66,7 @@ async def _repair_triage_json(model, raw_text: str, error: Exception) -> list[di
 
 
 async def run_agent(
-    mode: str, user_input: str, *, model=None, tools=None
+    mode: str, user_input: str, *, model=None, tools=None, model_name: str | None = None
 ) -> AsyncIterator[dict]:
     """Yields SSE-ready events; always terminates with 'result' or 'error'."""
     try:
@@ -74,7 +74,7 @@ async def run_agent(
         if tools is None:
             tools = await build_tools(mode)
         if model is None:
-            model = get_provider().get_chat_model()
+            model = get_provider().get_chat_model(model_name)
         agent = create_react_agent(model, tools, system_prompt=load_prompt(mode))
         yield {"event": "status", "data": {"message": "analyzing"}}
 

@@ -4,7 +4,7 @@ import os
 
 import uvicorn
 from fastapi import Depends, FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from .auth import init_token, require_bearer
@@ -16,10 +16,12 @@ app = FastAPI(title="cveworkbench-agent")
 
 class ResearchRequest(BaseModel):
     id: str
+    model: str | None = Field(default=None, max_length=100)
 
 
 class TriageRequest(BaseModel):
     ids: list[str]
+    model: str | None = Field(default=None, max_length=100)
 
 
 async def _to_sse(events):
@@ -34,13 +36,13 @@ async def healthz():
 
 @app.post("/api/research", dependencies=[Depends(require_bearer)])
 async def research(req: ResearchRequest):
-    return EventSourceResponse(_to_sse(run_agent("research", req.id.strip())))
+    return EventSourceResponse(_to_sse(run_agent("research", req.id.strip(), model_name=req.model)))
 
 
 @app.post("/api/triage", dependencies=[Depends(require_bearer)])
 async def triage(req: TriageRequest):
     ids = [i.strip() for i in req.ids if i.strip()]
-    return EventSourceResponse(_to_sse(run_agent("triage", "\n".join(ids))))
+    return EventSourceResponse(_to_sse(run_agent("triage", "\n".join(ids), model_name=req.model)))
 
 
 def main() -> None:

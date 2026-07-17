@@ -19,11 +19,11 @@ class OpenRouterProvider(LLMProvider):
             raise ProviderConfigError("OPENROUTER_API_TOKEN environment variable is not set")
         self.model = os.environ.get("LLM_MODEL", "anthropic/claude-sonnet-4.5")
 
-    def get_chat_model(self) -> BaseChatModel:
+    def get_chat_model(self, model: str | None = None) -> BaseChatModel:
         return ChatOpenAI(
             base_url=OPENROUTER_BASE_URL,
             api_key=self.api_key,
-            model=self.model,
+            model=model or self.model,
             temperature=0,
             streaming=True,
         )
