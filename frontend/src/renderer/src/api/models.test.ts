@@ -7,7 +7,7 @@ const base: Settings = { host: 'h', port: 1, tls: false, token: '', modelTier: '
 describe('MODEL_TIERS', () => {
   it('has the exact labels and OpenRouter model ids', () => {
     expect(MODEL_TIERS.high).toEqual({ label: 'High Cost (Claude Sonnet 4.5)', model: 'anthropic/claude-sonnet-4.5' })
-    expect(MODEL_TIERS.medium).toEqual({ label: 'Medium Cost (Google Gemini 1.5 Pro)', model: 'google/gemini-pro-1.5' })
+    expect(MODEL_TIERS.medium).toEqual({ label: 'Medium Cost (Google Gemini 2.5 Pro)', model: 'google/gemini-2.5-pro' })
     expect(MODEL_TIERS.low).toEqual({ label: 'Low Cost (DeepSeek-R1)', model: 'deepseek/deepseek-r1' })
   })
 })
