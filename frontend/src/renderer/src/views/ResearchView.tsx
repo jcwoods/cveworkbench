@@ -2,8 +2,29 @@ import { useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { RunState } from '../App'
-import type { Tab } from '../tabs/model'
+import type { ResearchResult, Tab, ToolCall } from '../tabs/model'
 import { buildPrintHtml } from '../pdf/report'
+
+export function selectDisplay(
+  run: RunState,
+  result: ResearchResult | undefined
+): { markdown: string; toolCalls: ToolCall[]; showStale: boolean } {
+  // A run that ends in `error` never patches `tab.result`, so a failed,
+  // non-running run cannot itself be the source of a "completed" markdown
+  // fragment. In that case prefer the cached result (if any) and surface
+  // the stale banner, rather than showing the partial streamed fragment.
+  const failed = run.error !== '' && !run.running
+
+  if (failed && result) {
+    return { markdown: result.markdown, toolCalls: result.toolCalls, showStale: true }
+  }
+
+  return {
+    markdown: run.markdown !== '' ? run.markdown : (result?.markdown ?? ''),
+    toolCalls: run.toolCalls.length > 0 ? run.toolCalls : (result?.toolCalls ?? []),
+    showStale: false
+  }
+}
 
 export default function ResearchView({
   tab,
@@ -16,9 +37,7 @@ export default function ResearchView({
 }) {
   const markdownRef = useRef<HTMLDivElement>(null)
 
-  const markdown = run.markdown !== '' ? run.markdown : (tab.result?.markdown ?? '')
-  const toolCalls = run.toolCalls.length > 0 ? run.toolCalls : (tab.result?.toolCalls ?? [])
-  const showStale = run.error !== '' && run.markdown === '' && tab.result !== undefined
+  const { markdown, toolCalls, showStale } = selectDisplay(run, tab.result)
   const canExport = !run.running && markdown !== ''
 
   async function exportPdf() {
