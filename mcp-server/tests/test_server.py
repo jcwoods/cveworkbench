@@ -107,3 +107,39 @@ def test_transport_security_from_env(monkeypatch):
     settings = server._transport_security()
     assert settings.enable_dns_rebinding_protection is True
     assert settings.allowed_hosts == ["mcp.example.com:8080", "internal:*"]
+
+
+async def test_overlapping_connection_lifespans_share_one_client(tmp_path, monkeypatch):
+    """FastMCP enters the lifespan per SSE connection; one connection's exit
+    must never close the client other connections are using."""
+    monkeypatch.setenv("KEV_DB_PATH", str(tmp_path / "kev.sqlite"))
+    monkeypatch.setenv("KEV_REFRESH_INTERVAL", "24h")
+    server._http = None  # isolate from other tests' configure() mocks
+    server._kev = None
+    server._kev_task = None
+    conn_a = server._lifespan(server.mcp)
+    await conn_a.__aenter__()
+    first_client = server._http
+    conn_b = server._lifespan(server.mcp)
+    await conn_b.__aenter__()
+    await conn_a.__aexit__(None, None, None)
+    assert server._http is first_client, "client must be process-wide, not per-connection"
+    assert not server._http.is_closed, "connection teardown must not close the shared client"
+    await conn_b.__aexit__(None, None, None)
+    assert not server._http.is_closed
+    server._kev_task.cancel()
+    await server._http.aclose()
+    server._http = None
+    server._kev_task = None
+
+
+async def test_upstream_failures_not_reported_as_not_found(tmp_path):
+    class BrokenClient:
+        async def get(self, *args, **kwargs):
+            raise RuntimeError("Cannot send a request, as the client has been closed.")
+
+    server.configure(BrokenClient(), KevCache(tmp_path / "kev.sqlite"))
+    result = await server._get_vulnerability("CVE-2026-46595")
+    assert "error" in result
+    assert "not found" not in result["error"].lower()
+    assert "failed" in result["error"].lower()

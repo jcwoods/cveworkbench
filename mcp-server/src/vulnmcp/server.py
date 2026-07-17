@@ -37,19 +37,33 @@ async def _kev_refresh_loop(interval: int) -> None:
         await asyncio.sleep(min(interval, 60))
 
 
+_kev_task: asyncio.Task | None = None
+
+
+async def _ensure_started() -> None:
+    """Create process-wide resources exactly once.
+
+    FastMCP enters the lifespan PER SSE CONNECTION, and MCP clients open a new
+    connection per tool call — so the lifespan must be idempotent and must
+    never tear anything down on exit, or one connection's teardown closes the
+    shared HTTP client mid-use for every other connection. No await occurs
+    between the check and the assignment, so concurrent enters cannot race.
+    """
+    global _kev_task
+    if _http is None:
+        configure(
+            httpx.AsyncClient(timeout=30),
+            KevCache(os.environ.get("KEV_DB_PATH", "/data/kev.sqlite")),
+        )
+    if _kev_task is None or _kev_task.done():
+        interval = parse_interval(os.environ.get("KEV_REFRESH_INTERVAL", "12h"))
+        _kev_task = asyncio.create_task(_kev_refresh_loop(interval))
+
+
 @asynccontextmanager
 async def _lifespan(server):
-    configure(
-        httpx.AsyncClient(timeout=30),
-        KevCache(os.environ.get("KEV_DB_PATH", "/data/kev.sqlite")),
-    )
-    interval = parse_interval(os.environ.get("KEV_REFRESH_INTERVAL", "12h"))
-    task = asyncio.create_task(_kev_refresh_loop(interval))
-    try:
-        yield {}
-    finally:
-        task.cancel()
-        await _http.aclose()
+    await _ensure_started()
+    yield {}
 
 
 def _transport_security() -> TransportSecuritySettings:
@@ -81,14 +95,17 @@ mcp = FastMCP(
 )
 
 
-async def _lookup(fn, vuln_id: str) -> dict | None:
+async def _lookup(fn, vuln_id: str) -> tuple[dict | None, bool]:
+    """Returns (result, errored): a clean upstream 404 is (None, False); any
+    other failure is (None, True) so callers can distinguish 'missing' from
+    'lookup broken'."""
     try:
-        return await fn(_http, vuln_id)
+        return await fn(_http, vuln_id), False
     except NotFoundError:
-        return None
+        return None, False
     except Exception as exc:
         log.warning("lookup via %s failed: %s", fn.__module__, exc)
-        return None
+        return None, True
 
 
 @traced("tool.get_vulnerability")
@@ -96,13 +113,26 @@ async def _get_vulnerability(vuln_id: str) -> dict:
     vid = vuln_id.strip()
     if vid.upper().startswith("CVE-"):
         vid = vid.upper()
-        result = await _lookup(nvd.get_cve, vid) or await _lookup(osv.get_vuln, vid)
+        primary, secondary = nvd.get_cve, osv.get_vuln
     elif vid.upper().startswith("GHSA-"):
         vid = "GHSA-" + vid[5:].lower()
-        result = await _lookup(ghsa.get_advisory, vid) or await _lookup(osv.get_vuln, vid)
+        primary, secondary = ghsa.get_advisory, osv.get_vuln
     else:
         return {"error": f"unrecognized identifier format: {vuln_id!r} (expected CVE-* or GHSA-*)"}
-    return result or {"error": f"{vid} not found in NVD, GHSA, or OSV"}
+    result, errored = await _lookup(primary, vid)
+    if result is None:
+        fallback, fallback_errored = await _lookup(secondary, vid)
+        result = fallback
+        errored = errored or fallback_errored
+    if result:
+        return result
+    if errored:
+        # A "not found" verdict here would be a lie the triage model repeats.
+        return {
+            "error": f"lookup for {vid} failed due to upstream or internal errors; "
+            "this does NOT mean the vulnerability is missing — retry later"
+        }
+    return {"error": f"{vid} not found in NVD, GHSA, or OSV"}
 
 
 @traced("tool.search_by_date_range")
