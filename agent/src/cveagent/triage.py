@@ -18,6 +18,7 @@ class TriageRow(BaseModel):
     versions: list[str] = Field(default_factory=list)
     summary: str = ""
     desc: str = ""
+    reason: str = ""
 
     @field_validator("priority", mode="before")
     @classmethod

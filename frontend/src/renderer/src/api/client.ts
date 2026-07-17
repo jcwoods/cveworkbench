@@ -1,4 +1,5 @@
 import type { Settings } from '../global'
+import { modelForSettings } from './models'
 import { createSseParser, type AgentEvent } from './sse'
 
 export function baseUrl(settings: Settings): string {
@@ -56,7 +57,7 @@ export function streamResearch(
   onEvent: (ev: AgentEvent) => void,
   signal?: AbortSignal
 ): Promise<void> {
-  return streamAgent('/api/research', { id }, settings, onEvent, signal)
+  return streamAgent('/api/research', { id, model: modelForSettings(settings) }, settings, onEvent, signal)
 }
 
 export function streamTriage(
@@ -65,7 +66,7 @@ export function streamTriage(
   onEvent: (ev: AgentEvent) => void,
   signal?: AbortSignal
 ): Promise<void> {
-  return streamAgent('/api/triage', { ids }, settings, onEvent, signal)
+  return streamAgent('/api/triage', { ids, model: modelForSettings(settings) }, settings, onEvent, signal)
 }
 
 export async function testConnection(settings: Settings): Promise<boolean> {

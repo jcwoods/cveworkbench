@@ -7,7 +7,7 @@ GOOD_OUTPUT = """Here is the triage result:
 [
   {"id": "CVE-2021-44228", "priority": "P0", "vendor": "apache",
    "product": "log4j-core", "versions": ["<2.3.1"],
-   "summary": "Log4Shell RCE", "desc": "JNDI lookup allows RCE."},
+   "summary": "Log4Shell RCE", "desc": "JNDI lookup allows RCE.", "reason": "KEV-listed with high EPSS."},
   {"id": "CVE-2024-0001", "priority": "IGNORED", "vendor": "vendorco",
    "product": "appliance", "versions": [], "summary": "Appliance bug", "desc": "Hardware only."}
 ]
@@ -19,6 +19,12 @@ def test_parses_and_normalizes_rows():
     assert rows[0]["id"] == "CVE-2021-44228"
     assert rows[0]["priority"] == "P0"
     assert rows[1]["priority"] == "IGNORE"  # IGNORED normalized
+
+
+def test_reason_passthrough_and_default():
+    rows = parse_triage_output(GOOD_OUTPUT)
+    assert rows[0]["reason"] == "KEV-listed with high EPSS."
+    assert rows[1]["reason"] == ""  # absent -> default, never a validation failure
 
 
 def test_invalid_row_flagged_not_dropped():
@@ -40,7 +46,7 @@ def test_brackets_in_leading_prose_tolerated():
     rows = parse_triage_output(text)
     assert rows == [
         {"id": "CVE-2020-1", "priority": "P1", "vendor": "", "product": "",
-         "versions": [], "summary": "", "desc": ""}
+         "versions": [], "summary": "", "desc": "", "reason": ""}
     ]
 
 

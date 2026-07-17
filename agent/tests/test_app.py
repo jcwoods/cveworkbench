@@ -59,3 +59,26 @@ async def test_triage_joins_ids(client):
         ) as resp:
             body = "".join([chunk async for chunk in resp.aiter_text()])
     assert "CVE-2021-44228\\nGHSA-jfh8-c2jp-5v3q" in body
+
+
+async def test_model_field_forwarded(monkeypatch):
+    monkeypatch.setenv("AGENT_BEARER_TOKEN", "test-token")
+    auth.init_token()
+    captured = {}
+
+    async def capture_run_agent(mode, user_input, **kwargs):
+        captured.update(kwargs)
+        yield {"event": "result", "data": {"markdown": "# ok"}}
+
+    monkeypatch.setattr(app_module, "run_agent", capture_run_agent)
+    transport = ASGITransport(app=app_module.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        async with client.stream(
+            "POST",
+            "/api/research",
+            json={"id": "CVE-2024-3094", "model": "google/gemini-pro-1.5"},
+            headers={"Authorization": "Bearer test-token"},
+        ) as resp:
+            async for _ in resp.aiter_text():
+                pass
+    assert captured["model_name"] == "google/gemini-pro-1.5"

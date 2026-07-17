@@ -13,7 +13,7 @@ class LLMProvider(ABC):
     name: str
 
     @abstractmethod
-    def get_chat_model(self) -> BaseChatModel: ...
+    def get_chat_model(self, model: str | None = None) -> BaseChatModel: ...
 
 
 _REGISTRY: dict[str, type[LLMProvider]] = {}

@@ -28,3 +28,11 @@ def test_provider_selected_from_env(monkeypatch):
 def test_unknown_provider_rejected():
     with pytest.raises(ProviderConfigError, match="unknown"):
         get_provider("does-not-exist")
+
+
+def test_openrouter_model_override(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_TOKEN", "or-test-token")
+    monkeypatch.setenv("LLM_MODEL", "anthropic/claude-sonnet-4.5")
+    provider = get_provider("openrouter")
+    assert provider.get_chat_model("deepseek/deepseek-r1").model_name == "deepseek/deepseek-r1"
+    assert provider.get_chat_model().model_name == "anthropic/claude-sonnet-4.5"

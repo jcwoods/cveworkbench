@@ -3,15 +3,28 @@ import Store from 'electron-store'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 
-export type Settings = { host: string; port: number; tls: boolean; token: string }
+export type Settings = {
+  host: string
+  port: number
+  tls: boolean
+  token: string
+  modelTier: 'high' | 'medium' | 'low'
+}
 
-const store = new Store<{ settings: Settings }>({
-  defaults: { settings: { host: 'localhost', port: 8000, tls: false, token: '' } }
+const store = new Store<{ settings: Settings; tabs: unknown[] }>({
+  defaults: {
+    settings: { host: 'localhost', port: 8000, tls: false, token: '', modelTier: 'high' },
+    tabs: []
+  }
 })
 
 ipcMain.handle('settings:get', () => store.get('settings'))
 ipcMain.handle('settings:set', (_event, settings: Settings) => {
   store.set('settings', settings)
+})
+ipcMain.handle('tabs:get', () => store.get('tabs'))
+ipcMain.handle('tabs:set', (_event, tabs: unknown[]) => {
+  store.set('tabs', tabs)
 })
 ipcMain.handle('export-pdf', async (_event, html: string, defaultName: string) => {
   const { canceled, filePath } = await dialog.showSaveDialog({
