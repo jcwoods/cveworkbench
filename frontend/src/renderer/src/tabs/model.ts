@@ -96,6 +96,19 @@ export function deserializeTabs(raw: unknown): Tab[] {
   return tabs
 }
 
+function sanitizeRows(rows: unknown[]): TriageRowData[] {
+  return rows.filter(
+    (r): r is TriageRowData => typeof (r as TriageRowData)?.id === 'string'
+  )
+}
+
+function sanitizeToolCalls(calls: unknown[]): ToolCall[] {
+  return calls.filter(
+    (c): c is ToolCall =>
+      typeof (c as ToolCall)?.phase === 'string' && typeof (c as ToolCall)?.name === 'string'
+  )
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function deserializeOne(entry: any): Tab | null {
   try {
@@ -112,7 +125,7 @@ function deserializeOne(entry: any): Tab | null {
         id: entry.id,
         result: {
           markdown: entry.result.markdown,
-          toolCalls: Array.isArray(entry.result.toolCalls) ? entry.result.toolCalls : [],
+          toolCalls: Array.isArray(entry.result.toolCalls) ? sanitizeToolCalls(entry.result.toolCalls) : [],
           completedAt: entry.result.completedAt
         }
       }
@@ -128,7 +141,7 @@ function deserializeOne(entry: any): Tab | null {
         kind: 'triage',
         title: String(entry.title ?? 'Triage'),
         ids: entry.ids.map(String),
-        result: { rows: entry.result.rows, completedAt: entry.result.completedAt }
+        result: { rows: sanitizeRows(entry.result.rows), completedAt: entry.result.completedAt }
       }
     }
     return null

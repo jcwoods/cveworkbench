@@ -90,6 +90,25 @@ describe('persistence', () => {
     ])
     expect(restored).toHaveLength(1)
   })
+
+  it('filters malformed rows and tool calls inside otherwise-valid entries', () => {
+    const restored = deserializeTabs([
+      {
+        kind: 'triage',
+        ids: ['CVE-1'],
+        title: 't',
+        result: { rows: [{ bogus: true }, { id: 'CVE-1', priority: 'P1' }], completedAt: 1 }
+      },
+      {
+        kind: 'research',
+        id: 'CVE-2',
+        title: 'CVE-2',
+        result: { markdown: '# ok', toolCalls: [42, { phase: 'end', name: 'get_kev' }], completedAt: 1 }
+      }
+    ])
+    expect(restored[0].kind === 'triage' && restored[0].result?.rows).toEqual([{ id: 'CVE-1', priority: 'P1' }])
+    expect(restored[1].kind === 'research' && restored[1].result?.toolCalls).toEqual([{ phase: 'end', name: 'get_kev' }])
+  })
 })
 
 describe('helpers', () => {
