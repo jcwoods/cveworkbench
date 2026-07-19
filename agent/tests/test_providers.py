@@ -36,3 +36,13 @@ def test_openrouter_model_override(monkeypatch):
     provider = get_provider("openrouter")
     assert provider.get_chat_model("deepseek/deepseek-r1").model_name == "deepseek/deepseek-r1"
     assert provider.get_chat_model().model_name == "anthropic/claude-sonnet-4.5"
+
+
+def test_openrouter_requires_tool_capable_provider(monkeypatch):
+    """The agent is tool-driven: OpenRouter must only route to upstream providers
+    that support function calling. Otherwise a model like deepseek/deepseek-r1 can
+    land on a non-tools provider that leaks raw tool-call tokens as text (or errors),
+    and the run terminates with no analysis."""
+    monkeypatch.setenv("OPENROUTER_API_TOKEN", "or-test-token")
+    model = get_provider("openrouter").get_chat_model("deepseek/deepseek-r1")
+    assert model.extra_body == {"provider": {"require_parameters": True}}

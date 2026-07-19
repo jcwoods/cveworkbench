@@ -26,4 +26,11 @@ class OpenRouterProvider(LLMProvider):
             model=model or self.model,
             temperature=0,
             streaming=True,
+            # The agent is tool-driven, so only let OpenRouter route to upstream
+            # providers that support function calling. Without this, a model with
+            # mixed provider support (e.g. deepseek/deepseek-r1, served by both a
+            # tools-capable and a non-tools provider) can land on a provider that
+            # emits raw tool-call template tokens as text — or rejects tools — and
+            # the run ends with no tool call and no analysis.
+            extra_body={"provider": {"require_parameters": True}},
         )
