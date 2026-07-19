@@ -15,7 +15,7 @@ export type TriageRowData = {
 }
 
 export type ResearchResult = { markdown: string; toolCalls: ToolCall[]; completedAt: number }
-export type TriageResult = { rows: TriageRowData[]; completedAt: number }
+export type TriageResult = { rows: TriageRowData[]; toolCalls: ToolCall[]; completedAt: number }
 
 export type Tab =
   | { tabId: string; kind: 'launcher'; title: string }
@@ -141,7 +141,11 @@ function deserializeOne(entry: any): Tab | null {
         kind: 'triage',
         title: String(entry.title ?? 'Triage'),
         ids: entry.ids.map(String),
-        result: { rows: sanitizeRows(entry.result.rows), completedAt: entry.result.completedAt }
+        result: {
+          rows: sanitizeRows(entry.result.rows),
+          toolCalls: Array.isArray(entry.result.toolCalls) ? sanitizeToolCalls(entry.result.toolCalls) : [],
+          completedAt: entry.result.completedAt
+        }
       }
     }
     return null

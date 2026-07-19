@@ -68,7 +68,11 @@ describe('persistence', () => {
     const triageBase = createTriageTab(['CVE-1', 'CVE-3']) as Extract<Tab, { kind: 'triage' }>
     const triage: Tab = {
       ...triageBase,
-      result: { rows: [{ id: 'CVE-1', priority: 'P0', reason: 'KEV' }], completedAt: 456 }
+      result: {
+        rows: [{ id: 'CVE-1', priority: 'P0', reason: 'KEV' }],
+        toolCalls: [{ phase: 'end', name: 'get_vulnerability', duration_ms: 12 }],
+        completedAt: 456
+      }
     }
     const persisted = serializeTabs([createLauncherTab(), done, pending, triage])
     expect(persisted).toHaveLength(2)
@@ -77,6 +81,7 @@ describe('persistence', () => {
     expect(restored[0].kind).toBe('research')
     expect(restored[0].kind === 'research' && restored[0].result?.markdown).toBe('# CVE-1')
     expect(restored[1].kind === 'triage' && restored[1].result?.rows[0].reason).toBe('KEV')
+    expect(restored[1].kind === 'triage' && restored[1].result?.toolCalls[0].name).toBe('get_vulnerability')
     expect(restored[0].tabId).not.toBe(done.tabId) // fresh ids on restore
   })
 
@@ -97,7 +102,11 @@ describe('persistence', () => {
         kind: 'triage',
         ids: ['CVE-1'],
         title: 't',
-        result: { rows: [{ bogus: true }, { id: 'CVE-1', priority: 'P1' }], completedAt: 1 }
+        result: {
+          rows: [{ bogus: true }, { id: 'CVE-1', priority: 'P1' }],
+          toolCalls: [99, { phase: 'start', name: 'get_vulnerability', input: 'CVE-1' }],
+          completedAt: 1
+        }
       },
       {
         kind: 'research',
@@ -107,6 +116,9 @@ describe('persistence', () => {
       }
     ])
     expect(restored[0].kind === 'triage' && restored[0].result?.rows).toEqual([{ id: 'CVE-1', priority: 'P1' }])
+    expect(restored[0].kind === 'triage' && restored[0].result?.toolCalls).toEqual([
+      { phase: 'start', name: 'get_vulnerability', input: 'CVE-1' }
+    ])
     expect(restored[1].kind === 'research' && restored[1].result?.toolCalls).toEqual([{ phase: 'end', name: 'get_kev' }])
   })
 })

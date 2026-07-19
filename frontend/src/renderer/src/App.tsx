@@ -116,18 +116,27 @@ export default function App() {
     aborts.current[tabId]?.abort()
     const controller = new AbortController()
     aborts.current[tabId] = controller
+    const toolCalls: ToolCall[] = []
     setRuns((r) => ({ ...r, [tabId]: { ...emptyRun(), running: true, status: 'starting' } }))
     try {
       await streamTriage(
         ids,
         settingsRef.current,
         (ev) => {
+          // The token stream is the JSON being generated, so it is deliberately
+          // ignored here; tool_call/status events give live progress without
+          // ever surfacing the in-progress JSON.
           if (ev.event === 'status') patchRun(tabId, { status: ev.data.message })
-          else if (ev.event === 'tool_call' && ev.data.phase === 'start') {
-            patchRun(tabId, { status: `running ${ev.data.name}` })
+          else if (ev.event === 'tool_call') {
+            toolCalls.push(ev.data)
+            const patch: Partial<RunState> = { toolCalls: [...toolCalls] }
+            if (ev.data.phase === 'start') patch.status = `running ${ev.data.name}`
+            patchRun(tabId, patch)
           } else if (ev.event === 'result') {
             patchRun(tabId, { rows: ev.data.rows })
-            patchTab(tabId, { result: { rows: ev.data.rows, completedAt: Date.now() } })
+            patchTab(tabId, {
+              result: { rows: ev.data.rows, toolCalls: [...toolCalls], completedAt: Date.now() }
+            })
           } else if (ev.event === 'error') patchRun(tabId, { error: ev.data.message })
         },
         controller.signal

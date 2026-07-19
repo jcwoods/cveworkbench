@@ -14,6 +14,9 @@ export default function TriageView({
 }) {
   const rows = run.rows.length > 0 ? run.rows : (tab.result?.rows ?? [])
   const showStale = run.error !== '' && run.rows.length === 0 && tab.result !== undefined
+  const toolCalls = run.toolCalls.length > 0 ? run.toolCalls : (tab.result?.toolCalls ?? [])
+  const started = toolCalls.filter((t) => t.phase === 'start').length
+  const completed = toolCalls.filter((t) => t.phase === 'end').length
 
   return (
     <div className="view">
@@ -28,6 +31,22 @@ export default function TriageView({
       {run.error && <p className="error">{run.error}</p>}
       {showStale && (
         <p className="stale-banner">Showing the last successful triage; the re-run above failed.</p>
+      )}
+      {toolCalls.length > 0 && (
+        <details className="timeline" open={run.running}>
+          <summary>
+            Tool activity — {completed} of {started} lookups complete
+          </summary>
+          <ul>
+            {toolCalls.map((t, i) => (
+              <li key={i}>
+                {t.phase === 'start'
+                  ? `→ ${t.name} ${t.input ?? ''}`
+                  : `✓ ${t.name} (${t.duration_ms} ms)`}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {rows.length > 0 && (
         <table>
