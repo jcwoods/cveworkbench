@@ -34,12 +34,14 @@ services:
       - "8000:8000"
     depends_on:
       - mcp-server
+      - crawl4ai-mcp
     environment:
       OPENROUTER_API_TOKEN: ${OPENROUTER_API_TOKEN:?OPENROUTER_API_TOKEN is required}
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-openrouter}
       LLM_MODEL: ${LLM_MODEL:-anthropic/claude-sonnet-4.5}
       MCP_SERVER_URL: http://mcp-server:8080/sse
+      CRAWL_MCP_SERVER_URL: http://crawl4ai-mcp:8081/sse
       AGENT_BEARER_TOKEN: ${AGENT_BEARER_TOKEN:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     restart: unless-stopped

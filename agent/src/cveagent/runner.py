@@ -28,11 +28,21 @@ async def build_tools(mode: str) -> list:
             "vulndata": {
                 "url": os.environ.get("MCP_SERVER_URL", "http://mcp-server:8080/sse"),
                 "transport": "sse",
-            }
+            },
+            "crawler": {
+                "url": os.environ.get("CRAWL_MCP_SERVER_URL", "http://crawl4ai-mcp:8081/sse"),
+                "transport": "sse",
+            },
         }
     )
-    tools = await client.get_tools()
+    tools = await client.get_tools(server_name="vulndata")
     if mode == "research":
+        # crawl_url renders reference URLs with a headless browser; unreachable
+        # crawler degrades research rather than failing the whole agent.
+        try:
+            tools += await client.get_tools(server_name="crawler")
+        except Exception:
+            log.warning("crawl4ai MCP server unreachable; research mode runs without crawl_url")
         # Tavily extract resolves reference URLs; search finds newly published resources.
         if os.environ.get("TAVILY_API_KEY"):
             from langchain_tavily import TavilyExtract, TavilySearch
