@@ -61,6 +61,21 @@ def _extract_json_list(text: str) -> list:
     raise TriageParseError("no JSON list found in model output")
 
 
+_PRIORITY_ORDER = {"P0": 0, "P1": 1, "P2": 2, "IGNORE": 3}
+_CVE_ID_RE = re.compile(r"CVE-(\d{4})-(\d+)", re.IGNORECASE)
+
+
+def _sort_key(row: dict) -> tuple:
+    # Error rows have no priority and sort after IGNORE; CVE ids sort by
+    # (year, number) so CVE-2024-9999 precedes CVE-2024-10000.
+    priority = _PRIORITY_ORDER.get(row.get("priority"), len(_PRIORITY_ORDER))
+    row_id = str(row.get("id", ""))
+    match = _CVE_ID_RE.fullmatch(row_id.strip())
+    if match:
+        return (priority, 0, int(match.group(1)), int(match.group(2)), "")
+    return (priority, 1, 0, 0, row_id.upper())
+
+
 def parse_triage_output(text: str) -> list[dict]:
     rows: list[dict] = []
     for item in _extract_json_list(text):
@@ -69,4 +84,4 @@ def parse_triage_output(text: str) -> list[dict]:
         except ValidationError as exc:
             row_id = item.get("id", "?") if isinstance(item, dict) else "?"
             rows.append({"id": str(row_id), "error": str(exc)})
-    return rows
+    return sorted(rows, key=_sort_key)

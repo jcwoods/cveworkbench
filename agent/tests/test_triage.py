@@ -31,9 +31,9 @@ def test_invalid_row_flagged_not_dropped():
     text = '[{"id": "CVE-2020-1", "priority": "P9"}, {"id": "CVE-2020-2", "priority": "P1"}]'
     rows = parse_triage_output(text)
     assert len(rows) == 2
-    assert "error" in rows[0]
-    assert rows[0]["id"] == "CVE-2020-1"
-    assert rows[1]["priority"] == "P1"
+    assert rows[0]["priority"] == "P1"
+    assert "error" in rows[1]  # invalid row kept, sorted after prioritized rows
+    assert rows[1]["id"] == "CVE-2020-1"
 
 
 def test_unparseable_output_raises():
@@ -60,3 +60,41 @@ def test_fenced_block_preferred_over_prose_brackets():
     text = 'Notes [a] and [b].\n```json\n[{"id": "CVE-2020-3", "priority": "P0"}]\n```\nMore [notes].'
     rows = parse_triage_output(text)
     assert rows[0]["id"] == "CVE-2020-3"
+
+
+def test_rows_sorted_by_priority_then_id():
+    text = """[
+      {"id": "CVE-2024-2", "priority": "IGNORE"},
+      {"id": "CVE-2020-5", "priority": "P2"},
+      {"id": "CVE-2024-9", "priority": "P0"},
+      {"id": "CVE-2021-3", "priority": "P1"},
+      {"id": "CVE-2021-1", "priority": "P0"}
+    ]"""
+    rows = parse_triage_output(text)
+    assert [(r["priority"], r["id"]) for r in rows] == [
+        ("P0", "CVE-2021-1"),
+        ("P0", "CVE-2024-9"),
+        ("P1", "CVE-2021-3"),
+        ("P2", "CVE-2020-5"),
+        ("IGNORE", "CVE-2024-2"),
+    ]
+
+
+def test_id_sort_is_numeric_not_lexicographic():
+    text = """[
+      {"id": "CVE-2024-10000", "priority": "P1"},
+      {"id": "CVE-2024-9999", "priority": "P1"}
+    ]"""
+    rows = parse_triage_output(text)
+    assert [r["id"] for r in rows] == ["CVE-2024-9999", "CVE-2024-10000"]
+
+
+def test_error_rows_sort_last():
+    text = """[
+      {"id": "CVE-2020-1", "priority": "P9"},
+      {"id": "CVE-2024-2", "priority": "IGNORE"},
+      {"id": "CVE-2021-1", "priority": "P0"}
+    ]"""
+    rows = parse_triage_output(text)
+    assert [r["id"] for r in rows] == ["CVE-2021-1", "CVE-2024-2", "CVE-2020-1"]
+    assert "error" in rows[-1]
