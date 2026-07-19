@@ -71,7 +71,7 @@ KEV_DB_PATH=/tmp/kev.sqlite uv run python -m vulnmcp.server
 
 # terminal 2 — agent
 cd agent
-PROMPTS_DIR=../prompts MCP_SERVER_URL=http://localhost:8080/sse \
+PROMPTS_DIR=./prompts MCP_SERVER_URL=http://localhost:8080/sse \
   OPENROUTER_API_TOKEN=<your-key> uv run python -m cveagent.app
 ```
 

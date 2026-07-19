@@ -9,7 +9,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY agent/src ./src
 RUN uv sync --frozen --no-dev
 
-COPY prompts /app/prompts
+COPY agent/prompts /app/prompts
 
 EXPOSE 8000
 
