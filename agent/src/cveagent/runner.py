@@ -91,6 +91,7 @@ async def run_agent(
         yield {"event": "status", "data": {"message": "analyzing"}}
 
         final_text = ""
+        last_turn_text = ""
         starts: dict[str, float] = {}
         callbacks = [TraceCallbackHandler()]
         if langfuse is not None:
@@ -105,9 +106,13 @@ async def run_agent(
             {"messages": [("user", user_input)]}, version="v2", config=config
         ):
             kind = ev["event"]
-            if kind == "on_chat_model_stream":
+            if kind == "on_chat_model_start":
+                # Reset per LLM turn so last_turn_text holds only the final turn.
+                last_turn_text = ""
+            elif kind == "on_chat_model_stream":
                 text = _text_of(ev["data"]["chunk"])
                 if text:
+                    last_turn_text += text
                     yield {"event": "token", "data": {"text": text}}
             elif kind == "on_tool_start":
                 starts[ev["run_id"]] = time.perf_counter()
@@ -133,6 +138,15 @@ async def run_agent(
             elif kind == "on_chain_end" and ev.get("name") == "LangGraph":
                 messages = ev["data"]["output"]["messages"]
                 final_text = _text_of(messages[-1]) if messages else ""
+
+        if not final_text.strip():
+            # Claude over OpenRouter streaming intermittently returns an empty
+            # final message even though the full answer was streamed as tokens;
+            # recover it from the last turn's tokens so triage/research still
+            # get a result instead of failing to parse "".
+            if last_turn_text.strip():
+                log.info("final message empty; recovering answer from streamed tokens (mode=%s)", mode)
+            final_text = last_turn_text
 
         if mode == "triage":
             try:

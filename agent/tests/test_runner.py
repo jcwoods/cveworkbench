@@ -41,6 +41,22 @@ def make_events(final_text):
     ]
 
 
+def make_streamed_only_events(answer):
+    """The model streams the full answer as tokens, but the graph's final
+    message comes back empty — the intermittent Claude/OpenRouter streaming case
+    where relying on messages[-1] alone loses the answer."""
+    return [
+        {"event": "on_chat_model_start", "data": {}},
+        {"event": "on_chat_model_stream", "data": {"chunk": AIMessageChunk(content=answer[: len(answer) // 2])}},
+        {"event": "on_chat_model_stream", "data": {"chunk": AIMessageChunk(content=answer[len(answer) // 2 :])}},
+        {
+            "event": "on_chain_end",
+            "name": "LangGraph",
+            "data": {"output": {"messages": [AIMessage(content="")]}},
+        },
+    ]
+
+
 @pytest.fixture
 def prompts(monkeypatch, tmp_path):
     (tmp_path / "cve-analyzer.md").write_text("You are a research analyst.")
@@ -91,6 +107,29 @@ async def test_failure_yields_terminal_error(monkeypatch, prompts):
 def test_load_prompt_reads_mode_file(prompts):
     assert runner.load_prompt("research") == "You are a research analyst."
     assert runner.load_prompt("triage") == "You are a triage analyst."
+
+
+async def test_research_falls_back_to_streamed_text_when_final_message_empty(monkeypatch, prompts):
+    monkeypatch.setattr(
+        runner, "create_react_agent",
+        lambda *a, **k: StubAgent(make_streamed_only_events("# Streamed Report")),
+    )
+    events = await collect(runner.run_agent("research", "CVE-2024-3094", model=object(), tools=[]))
+    assert events[-1]["event"] == "result"
+    assert events[-1]["data"]["markdown"] == "# Streamed Report"
+
+
+async def test_triage_falls_back_to_streamed_json_when_final_message_empty(monkeypatch, prompts):
+    answer = json.dumps(
+        [{"id": "CVE-2021-44228", "priority": "P0", "vendor": "apache",
+          "product": "log4j-core", "versions": ["<2.3.1"], "summary": "s", "desc": "d"}]
+    )
+    monkeypatch.setattr(
+        runner, "create_react_agent", lambda *a, **k: StubAgent(make_streamed_only_events(answer))
+    )
+    events = await collect(runner.run_agent("triage", "CVE-2021-44228", model=object(), tools=[]))
+    assert events[-1]["event"] == "result"
+    assert events[-1]["data"]["rows"][0]["priority"] == "P0"
 
 
 async def test_langfuse_handler_wired_and_flushed_when_enabled(monkeypatch, prompts):
