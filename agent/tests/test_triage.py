@@ -21,6 +21,13 @@ def test_parses_and_normalizes_rows():
     assert rows[1]["priority"] == "IGNORE"  # IGNORED normalized
 
 
+def test_ign_normalized_to_ignore():
+    # The triage prompt tells the model to answer "IGN"; it must validate.
+    rows = parse_triage_output('[{"id": "CVE-2024-3094", "priority": "IGN"}]')
+    assert rows[0]["priority"] == "IGNORE"
+    assert "error" not in rows[0]
+
+
 def test_reason_passthrough_and_default():
     rows = parse_triage_output(GOOD_OUTPUT)
     assert rows[0]["reason"] == "KEV-listed with high EPSS."

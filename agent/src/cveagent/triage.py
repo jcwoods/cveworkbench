@@ -24,7 +24,7 @@ class TriageRow(BaseModel):
     @classmethod
     def _normalize_priority(cls, value):
         text = str(value).strip().upper()
-        return "IGNORE" if text == "IGNORED" else text
+        return "IGNORE" if text in ("IGNORED", "IGN") else text
 
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*\n?(.*?)```", re.DOTALL)
