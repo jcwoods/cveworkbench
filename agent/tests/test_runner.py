@@ -7,10 +7,13 @@ from cveagent import runner
 
 
 class StubAgent:
-    def __init__(self, events):
+    def __init__(self, events, captured=None):
         self._events = events
+        self._captured = captured
 
     async def astream_events(self, *args, **kwargs):
+        if self._captured is not None:
+            self._captured["config"] = kwargs.get("config")
         for ev in self._events:
             yield ev
 
@@ -88,6 +91,43 @@ async def test_failure_yields_terminal_error(monkeypatch, prompts):
 def test_load_prompt_reads_mode_file(prompts):
     assert runner.load_prompt("research") == "You are a research analyst."
     assert runner.load_prompt("triage") == "You are a triage analyst."
+
+
+async def test_langfuse_handler_wired_and_flushed_when_enabled(monkeypatch, prompts):
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
+    monkeypatch.setenv("LANGFUSE_HOST", "http://langfuse.invalid:3000")
+    flushed = {"n": 0}
+    monkeypatch.setattr(runner, "flush_langfuse", lambda: flushed.__setitem__("n", flushed["n"] + 1))
+    captured = {}
+    monkeypatch.setattr(
+        runner, "create_react_agent", lambda *a, **k: StubAgent(make_events("# R"), captured)
+    )
+
+    events = await collect(runner.run_agent("research", "CVE-2024-3094", model=object(), tools=[]))
+
+    assert events[-1]["event"] == "result"
+    cfg = captured["config"]
+    assert cfg["metadata"] == {"langfuse_tags": ["research"], "mode": "research"}
+    # local trace handler + the langfuse handler
+    assert len(cfg["callbacks"]) == 2
+    assert flushed["n"] == 1  # flushed once in finally
+
+
+async def test_no_flush_when_langfuse_disabled(monkeypatch, prompts):
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+    flushed = {"n": 0}
+    monkeypatch.setattr(runner, "flush_langfuse", lambda: flushed.__setitem__("n", flushed["n"] + 1))
+    captured = {}
+    monkeypatch.setattr(
+        runner, "create_react_agent", lambda *a, **k: StubAgent(make_events("# R"), captured)
+    )
+
+    await collect(runner.run_agent("research", "CVE-2024-3094", model=object(), tools=[]))
+
+    assert len(captured["config"]["callbacks"]) == 1  # only the local trace handler
+    assert flushed["n"] == 0
 
 
 async def test_model_name_reaches_provider(monkeypatch, prompts):

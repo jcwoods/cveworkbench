@@ -9,7 +9,7 @@ from langchain.agents import create_agent as create_react_agent
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
 from .providers import get_provider
-from .tracing import TraceCallbackHandler
+from .tracing import TraceCallbackHandler, flush_langfuse, get_langfuse_handler
 from .triage import TriageParseError, parse_triage_output
 
 log = logging.getLogger("cveagent.runner")
@@ -79,6 +79,7 @@ async def run_agent(
     mode: str, user_input: str, *, model=None, tools=None, model_name: str | None = None
 ) -> AsyncIterator[dict]:
     """Yields SSE-ready events; always terminates with 'result' or 'error'."""
+    langfuse = get_langfuse_handler()
     try:
         yield {"event": "status", "data": {"message": "connecting to tools"}}
         if tools is None:
@@ -91,7 +92,15 @@ async def run_agent(
 
         final_text = ""
         starts: dict[str, float] = {}
-        config = {"callbacks": [TraceCallbackHandler()], "recursion_limit": 50}
+        callbacks = [TraceCallbackHandler()]
+        if langfuse is not None:
+            callbacks.append(langfuse)
+        config = {
+            "callbacks": callbacks,
+            "recursion_limit": 50,
+            "run_name": f"cve-{mode}",
+            "metadata": {"langfuse_tags": [mode], "mode": mode},
+        }
         async for ev in agent.astream_events(
             {"messages": [("user", user_input)]}, version="v2", config=config
         ):
@@ -137,3 +146,6 @@ async def run_agent(
     except Exception as exc:
         log.exception("agent run failed (mode=%s)", mode)
         yield {"event": "error", "data": {"message": str(exc)}}
+    finally:
+        if langfuse is not None:
+            flush_langfuse()

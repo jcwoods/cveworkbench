@@ -43,6 +43,11 @@ services:
       MCP_SERVER_URL: http://mcp-server:8080/sse
       CRAWL_MCP_SERVER_URL: http://crawl4ai-mcp:8081/sse
       AGENT_BEARER_TOKEN: ${AGENT_BEARER_TOKEN:-}
+      # Optional Langfuse tracing: set keys + host to trace runs to a
+      # self-hosted Langfuse. Empty (default) leaves tracing off.
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     restart: unless-stopped
 

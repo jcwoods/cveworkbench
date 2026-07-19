@@ -48,6 +48,9 @@ All configuration is via environment variables.
 | `MCP_SERVER_URL` | `http://mcp-server:8080/sse` | SSE URL of the mcp-server the agent connects to for vulnerability-data tools. |
 | `CRAWL_MCP_SERVER_URL` | `http://crawl4ai-mcp:8081/sse` | SSE URL of the crawl4ai-mcp server providing the `crawl_url` tool in research mode. Unreachable at run start is non-fatal — research proceeds without it. |
 | `PROMPTS_DIR` | `/app/prompts` | Directory containing `cve-analyzer.md` and `cve-triage.md`, the system prompts for research and triage mode. |
+| `LANGFUSE_HOST` | *(unset)* | Base URL of a self-hosted Langfuse server for run tracing. |
+| `LANGFUSE_PUBLIC_KEY` | *(unset)* | Langfuse project public key; tracing is enabled only when this and the secret key are both set. |
+| `LANGFUSE_SECRET_KEY` | *(unset)* | Langfuse project secret key. |
 | `LOG_LEVEL` | `INFO` | Log verbosity. |
 
 ### crawl4ai-mcp
@@ -190,6 +193,23 @@ See `deploy/helm/cveworkbench/values.yaml` for the full set. Common overrides:
 | `secrets.*` | Inline token values, or `secrets.existingSecret` to use a pre-created Secret. |
 
 Render the manifests without installing to check your values: `helm template cveworkbench deploy/helm/cveworkbench --set imageRegistry=<your-registry> …`.
+
+## Tracing
+
+The agent always logs a structured local trace of every run (LLM and tool calls
+with timings; set `LOG_LEVEL=DEBUG` for full payloads). For full run
+traceability — each LangGraph step, LLM call, tool call, token, latency and cost
+in a browsable UI — it can also emit traces to a self-hosted
+[Langfuse](https://langfuse.com/). Set `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`,
+and `LANGFUSE_SECRET_KEY` (e.g. in `deploy/.env`) and runs are traced under the
+`cve-research` / `cve-triage` names, tagged by mode. Leave the keys empty and
+the agent runs untraced — tracing never blocks a run, and an unreachable
+Langfuse degrades quietly.
+
+Langfuse itself is not bundled in this repo's Compose stack (its v3 self-hosted
+deployment is a multi-service stack of its own); run it via
+[Langfuse's self-hosting guide](https://langfuse.com/self-hosting) and point
+`LANGFUSE_HOST` at it.
 
 ## PDF export
 
