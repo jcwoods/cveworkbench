@@ -85,6 +85,7 @@ async def run_agent(
             tools = await build_tools(mode)
         if model is None:
             model = get_provider().get_chat_model(model_name)
+        log.info("run start mode=%s model=%s", mode, getattr(model, "model_name", model_name))
         agent = create_react_agent(model, tools, system_prompt=load_prompt(mode))
         yield {"event": "status", "data": {"message": "analyzing"}}
 
