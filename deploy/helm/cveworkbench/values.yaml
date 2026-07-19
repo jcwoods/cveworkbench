@@ -1,3 +1,8 @@
+# Registry that hosts the images. Leave empty to use the cluster/Docker default
+# registry; set it (e.g. "ghcr.io/acme", "registry.example.com:5000") to pull
+# every image from an explicit location. Prefixed to each image's repository.
+imageRegistry: ""
+
 mcpServer:
   image:
     repository: cveworkbench-mcp

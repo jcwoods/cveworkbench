@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: agent
-          image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag }}"
+          image: "{{ include "cveworkbench.image" (dict "registry" .Values.imageRegistry "image" .Values.agent.image) }}"
           imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
           ports:
             - containerPort: 8000
