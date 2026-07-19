@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import Store from 'electron-store'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
+import appIcon from '../../resources/icon.png?asset'
 
 export type Settings = {
   host: string
@@ -50,6 +51,7 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 1280,
     height: 860,
+    icon: appIcon,
     webPreferences: { preload: join(__dirname, '../preload/index.mjs'), sandbox: false }
   })
   if (process.env.ELECTRON_RENDERER_URL) {
