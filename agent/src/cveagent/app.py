@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from .auth import init_token, require_bearer
+from .config import log_key_format_warnings
 from .runner import run_agent
 from .tracing import setup_logging
 
@@ -47,6 +48,7 @@ async def triage(req: TriageRequest):
 
 def main() -> None:
     setup_logging()
+    log_key_format_warnings()
     init_token()
     uvicorn.run(
         app,

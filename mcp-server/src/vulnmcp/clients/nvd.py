@@ -1,14 +1,35 @@
 """NIST NVD 2.0 API client. Sends the apiKey header when NVD_API_TOKEN is set."""
 import os
+import re
 
 from ..http import fetch_json
 
 NVD_API = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
+# NVD API keys are UUIDs (8-4-4-4-12 hex).
+_TOKEN_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
 
 def _headers() -> dict:
     token = os.environ.get("NVD_API_TOKEN")
     return {"apiKey": token} if token else {}
+
+
+def token_format_warning() -> str | None:
+    """Warn if NVD_API_TOKEN is set but is not UUID-shaped. NVD answers requests
+    bearing a malformed key with HTTP 404, so every CVE lookup silently becomes
+    'not found' (indistinguishable from a genuine miss). Returns the warning
+    text, or None when the token is unset or well-formed."""
+    token = os.environ.get("NVD_API_TOKEN", "")
+    if token and not _TOKEN_RE.match(token):
+        return (
+            "NVD_API_TOKEN is set but is not a 36-character UUID; NVD rejects "
+            "malformed keys with HTTP 404, making every CVE lookup return "
+            "'not found'. Re-copy the key, or unset it to run keyless."
+        )
+    return None
 
 
 def normalize(cve: dict) -> dict:

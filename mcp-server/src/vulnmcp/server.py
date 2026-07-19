@@ -189,6 +189,9 @@ async def get_kev(cve_id: str | None = None) -> dict:
 
 def main() -> None:
     setup_logging()
+    nvd_warning = nvd.token_format_warning()
+    if nvd_warning:
+        log.warning(nvd_warning)
     log.info("starting vuln-data MCP server (SSE) on %s:%s", mcp.settings.host, mcp.settings.port)
     mcp.run(transport="sse")
 

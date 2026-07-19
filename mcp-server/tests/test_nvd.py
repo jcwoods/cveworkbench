@@ -1,7 +1,24 @@
 import httpx
 import respx
 
-from vulnmcp.clients.nvd import NVD_API, get_cve, search
+from vulnmcp.clients.nvd import NVD_API, get_cve, search, token_format_warning
+
+
+def test_token_warning_none_when_unset(monkeypatch):
+    monkeypatch.delenv("NVD_API_TOKEN", raising=False)
+    assert token_format_warning() is None
+
+
+def test_token_warning_none_when_uuid(monkeypatch):
+    monkeypatch.setenv("NVD_API_TOKEN", "89f5fc48-1a2b-4c3d-9e8f-0a1b2c3d4e5f")
+    assert token_format_warning() is None
+
+
+def test_token_warning_when_malformed(monkeypatch):
+    # 35 chars (one short of a UUID) — the real-world truncation case.
+    monkeypatch.setenv("NVD_API_TOKEN", "89f5fc48-1a2b-4c3d-9e8f-0a1b2c3d4e5")
+    warning = token_format_warning()
+    assert warning is not None and "NVD_API_TOKEN" in warning
 
 NVD_RESPONSE = {
     "vulnerabilities": [
